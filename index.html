@@ -1223,11 +1223,14 @@ function renderHistorico(){
     const linhaCota = linhaCotacao(s);
     const linhaPed = linhaPedido(s);
 
-    // Título com a observação do estágio: "Solicitação Nº 590 — obs" (obs da solicitação) ou
-    // "Cotação nº 123 — observação" (obsCotacao = cotacoes.observacao). Quebra linha pelo CSS
-    // (.hist-card-titulo) para mostrar o texto inteiro; tooltip com o texto completo.
+    // Título com a observação do estágio: "Solicitação Nº 590 — obs" (obs da solicitação),
+    // "Cotação nº 123 — observação" (obsCotacao = cotacoes.observacao) ou
+    // "Pedido nº 123 — observação" (obsPedido = observação do pedido, se o proxy enviar; vazia → só o título).
+    // Quebra linha pelo CSS (.hist-card-titulo) para mostrar o texto inteiro; tooltip com o texto completo.
     const obsBruta = (s.grupo === 'aberto' || s.grupo === 'aprovada_sem_cotacao') ? s.obs
       : (s.grupo === 'em_cotacao' || s.grupo === 'cotacao_aprovada') ? s.obsCotacao
+      : (s.grupo === 'pedido_aberto' || s.grupo === 'pedido_aprovado_aberto'
+        || s.grupo === 'pedido_aguardando_pagamento' || s.grupo === 'pedido_aprovado_concluido') ? s.obsPedido
       : null;
     const obsCard = obsBruta ? String(obsBruta).replace(/\s+/g, ' ').trim() : '';
     const tituloTexto = obsCard ? `${tituloPorGrupo(s)} — ${obsCard}` : tituloPorGrupo(s);
