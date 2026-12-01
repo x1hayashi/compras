@@ -112,6 +112,14 @@
   .hist-card-info{min-width:0; flex:1 1 auto;}
   .hist-card-qtd{flex:0 0 auto; margin-left:8px; white-space:nowrap;}
   .hist-card-titulo{display:block; white-space:normal; overflow-wrap:anywhere;}
+  /* Possível duplicidade (alertaDuplicata vindo do proxy): ícone ⚠️ ao lado do título + balão */
+  .hist-card-titulo-linha{display:flex; align-items:flex-start; gap:2px; min-width:0;}
+  .hist-card-titulo-linha .hist-card-titulo{flex:1 1 auto; min-width:0;}
+  .dup-alerta-btn{flex:0 0 44px; width:44px; height:44px; min-height:44px; margin:-12px -6px -12px 0; padding:0; border:none; border-radius:50%; background:transparent; color:inherit; font-size:18px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;}
+  .dup-alerta-btn:hover, .dup-alerta-btn[aria-expanded="true"]{background:rgba(245,158,11,.18);}
+  .dup-popover{position:fixed; z-index:45; max-width:min(320px, calc(100vw - 16px)); box-sizing:border-box; background:#fffbeb; color:var(--text); border:1px solid var(--pendente); border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.15); padding:10px 12px; font-size:14px; line-height:1.4; white-space:normal; overflow-wrap:anywhere;}
+  .dup-popover[hidden]{display:none;}
+  .dup-alerta-detalhe{margin-top:6px; padding:8px 10px; background:#fffbeb; color:var(--text); border:1px solid var(--pendente); border-radius:8px; font-size:13px; overflow-wrap:anywhere;}
   .fab{position:fixed; bottom:20px; right:20px; width:56px; height:56px; border:none; padding:0; border-radius:50%; background:var(--accent); color:#fff; font-size:28px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer;}
 .filtros-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;}
   .filtros-grid > div{min-width:0; position:relative;}
@@ -1206,6 +1214,70 @@ function atualizarContadoresStepper(){
   });
 }
 
+// ── Possível duplicidade (alertaDuplicata do proxy) ──
+// Ícone ⚠️ no card abre um balão com a mensagem (toque no celular, clique/teclado no desktop).
+// Um balão por vez; fecha ao tocar fora, tocar de novo no ícone, Escape, rolar ou trocar de tela.
+function mensagemDuplicata(s){
+  const a = s && s.alertaDuplicata;
+  if (!a) return '';
+  return String(a.mensagem || (a.rotuloPar ? `Possível duplicidade com ${a.rotuloPar}` : '')).trim();
+}
+let dupBotaoAberto = null;
+function dupPopoverEl(){
+  let el = document.getElementById('dupPopover');
+  if (!el){
+    el = document.createElement('div');
+    el.id = 'dupPopover';
+    el.className = 'dup-popover';
+    el.setAttribute('role', 'tooltip');
+    el.hidden = true;
+    el.addEventListener('click', e => e.stopPropagation());
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function fecharAlertaDuplicata(devolverFoco){
+  const el = document.getElementById('dupPopover');
+  if (el) el.hidden = true;
+  const btn = dupBotaoAberto;
+  dupBotaoAberto = null;
+  if (btn){
+    btn.setAttribute('aria-expanded', 'false');
+    btn.removeAttribute('aria-describedby');
+    if (devolverFoco && document.body.contains(btn)) btn.focus();
+  }
+}
+function alternarAlertaDuplicata(ev, btn){
+  ev.stopPropagation(); // não abre o detalhe do card
+  ev.preventDefault();
+  if (dupBotaoAberto === btn){ fecharAlertaDuplicata(); return; }
+  fecharAlertaDuplicata();
+  const el = dupPopoverEl();
+  el.textContent = btn.getAttribute('data-msg') || '';
+  el.hidden = false;
+  posicionarAlertaDuplicata(el, btn);
+  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-describedby', 'dupPopover');
+  dupBotaoAberto = btn;
+}
+// posiciona abaixo do ícone (ou acima, se não couber), sempre dentro da tela
+function posicionarAlertaDuplicata(el, btn){
+  const r = btn.getBoundingClientRect();
+  const margem = 8;
+  el.style.left = '0px'; el.style.top = '0px';
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  let left = Math.min(Math.max(margem, r.right - w), vw - w - margem);
+  let top = r.bottom + 4;
+  if (top + h > vh - margem && r.top - h - 4 >= margem) top = r.top - h - 4;
+  el.style.left = Math.max(margem, left) + 'px';
+  el.style.top = Math.max(margem, top) + 'px';
+}
+document.addEventListener('click', () => { if (dupBotaoAberto) fecharAlertaDuplicata(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dupBotaoAberto) fecharAlertaDuplicata(true); });
+window.addEventListener('scroll', () => { if (dupBotaoAberto) fecharAlertaDuplicata(); }, true);
+window.addEventListener('resize', () => { if (dupBotaoAberto) posicionarAlertaDuplicata(dupPopoverEl(), dupBotaoAberto); });
+
 function renderHistorico(){
   const lista = document.getElementById('historicoLista');
   if (historicoCarregando){
@@ -1222,6 +1294,7 @@ function renderHistorico(){
     (!filtroNumeroAtual || solicitacaoTemNumero(s, filtroNumeroAtual)) &&
     solicitacaoNoSetor(s, filtroSetorConsumoAtual)
   );
+  fecharAlertaDuplicata();
   if (!filtrados.length){
     lista.innerHTML = '<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação nesse grupo.</p>';
     return;
@@ -1249,6 +1322,11 @@ function renderHistorico(){
     const tituloAttr = obsCard ? ` title="${esc(tituloTexto)}"` : '';
     const linhas = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
       .map(l => `<div class="muted" style="margin-top:2px;">${l}</div>`).join('');
+    // Possível duplicidade: só exibe o que o proxy mandou (alertaDuplicata); a detecção é no proxy.
+    const msgDup = mensagemDuplicata(s);
+    const botaoDup = msgDup
+      ? `<button type="button" class="dup-alerta-btn" aria-label="${esc(msgDup)}" aria-expanded="false" aria-haspopup="true" data-msg="${esc(msgDup)}" onclick="alternarAlertaDuplicata(event, this)">⚠️</button>`
+      : '';
 
     const barraEntrega = s.grupo === 'pedido_aprovado_aberto' ? (() => {
       const pct = percentualEntrega(s);
@@ -1267,7 +1345,10 @@ function renderHistorico(){
       <div class="card ${corClass}" style="cursor:pointer;" onclick="abrirDetalheHistorico('${s.idSolicitacaoCompra}')">
         <div class="top-row">
           <div class="hist-card-info">
-            <strong class="hist-card-titulo"${tituloAttr}>${titulo}</strong>
+            <div class="hist-card-titulo-linha">
+              <strong class="hist-card-titulo"${tituloAttr}>${titulo}</strong>
+              ${botaoDup}
+            </div>
             ${linhas}
           </div>
           <span class="muted hist-card-qtd">${s.itens.length} ${s.itens.length===1?'item':'itens'} ›</span>
@@ -1451,8 +1532,11 @@ function exibirDetalheCard(s, modoForcado){
   // Etapas de pedido: mesmo título do card ("Pedido nº 123 — destinos", se houver).
   const titulo = GRUPOS_PEDIDO_HISTORICO.includes(s.grupo) ? tituloPedidoComDestinos(s) : tituloPorGrupo(s);
   document.getElementById('histDetalheTitulo').textContent = titulo;
+  fecharAlertaDuplicata();
+  const msgDup = mensagemDuplicata(s);
   document.getElementById('histDetalheSub').innerHTML = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
-    .map(l => `<div>${l}</div>`).join('');
+    .map(l => `<div>${l}</div>`).join('')
+    + (msgDup ? `<div class="dup-alerta-detalhe" role="note">⚠️ ${esc(msgDup)}</div>` : '');
 
   const estagiosPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
   const temCotacaoAssociada = s.itens.some(it => (it.propostasCotacao || []).length > 0);
