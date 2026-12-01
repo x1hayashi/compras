@@ -171,8 +171,10 @@
     }
     #listItems .card, #historicoLista .card{margin-bottom:0;}
 
-    /* filtros (funcionário / produto) não precisam esticar até a borda */
-    #listView > .filtros-grid{max-width:none; grid-template-columns:repeat(4, 1fr);}
+    /* filtros (solicitante / setor / produto / fornecedor / número): até 5 lado a lado; os
+       visíveis variam (escopo "Minhas" esconde o solicitante, setor só no Histórico), então
+       auto-fit faz os que sobram ocuparem a linha toda */
+    #listView > .filtros-grid{max-width:none; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));}
 
     /* modais viram diálogo centralizado, não gaveta subindo de baixo */
     .overlay{align-items:center; justify-content:center;}
@@ -306,6 +308,12 @@
       <div id="boxFiltroFuncionario">
         <label for="filtroFuncionario" style="margin:0 0 4px;">Solicitante</label>
         <select id="filtroFuncionario" onchange="onFiltroFuncionarioChange()">
+          <option value="">Todos</option>
+        </select>
+      </div>
+      <div id="boxFiltroSetorConsumo" class="hidden">
+        <label for="filtroSetorConsumo" style="margin:0 0 4px;">Setor de consumo</label>
+        <select id="filtroSetorConsumo" onchange="onFiltroSetorConsumoChange()">
           <option value="">Todos</option>
         </select>
       </div>
@@ -912,6 +920,34 @@ let pagamentosDados = [];
 let pagamentosOrdenacao = { coluna: 'novoVencimento', direcao: 'asc' };
 let pagamentosSelecionados = new Set();
 let filtroNumeroAtual = '';
+let filtroSetorConsumoAtual = '';
+
+// Setor de consumo (setorNome vem do proxy nos cards do Histórico); o filtro só aparece/age no Histórico
+function onFiltroSetorConsumoChange(){
+  filtroSetorConsumoAtual = document.getElementById('filtroSetorConsumo').value;
+  if (currentTab === 'historico') renderHistorico();
+}
+
+function solicitacaoNoSetor(s, setor){
+  return !setor || s.setorNome === setor;
+}
+
+// Opções = setores distintos dos dados carregados (já filtrados pela filial), em ordem alfabética.
+// Mantém a seleção se o setor ainda existir nos dados novos; senão volta para "Todos".
+function atualizarListaSetoresConsumo(){
+  const nomes = Array.from(new Set(
+    historicoDados
+      .filter(s => !s.filialSigla || s.filialSigla === currentFilialSigla)
+      .map(s => (s.setorNome || '').trim())
+      .filter(Boolean)
+  )).sort((a,b) => a.localeCompare(b, 'pt-BR'));
+  const sel = document.getElementById('filtroSetorConsumo');
+  const valorAtual = filtroSetorConsumoAtual;
+  sel.innerHTML = '<option value="">Todos</option>' + nomes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  const aindaExiste = nomes.includes(valorAtual);
+  sel.value = aindaExiste ? valorAtual : '';
+  filtroSetorConsumoAtual = sel.value;
+}
 
 function onFiltroFuncionarioChange(){
   filtroFuncionarioAtual = document.getElementById('filtroFuncionario').value;
@@ -1062,6 +1098,7 @@ async function carregarHistorico(){
     const fim = document.getElementById('histDataFim').value;
     historicoDados = await api(`/gsb/historico-solicitacoes?inicio=${inicio}&fim=${fim}&filial=${currentFilialSigla}&meus=${escopoMeus() ? 1 : 0}`);
     atualizarListaFuncionarios();
+    atualizarListaSetoresConsumo();
     historicoCarregando = false;
     renderHistorico();
   }catch(e){
@@ -1145,6 +1182,7 @@ function atualizarContadoresStepper(){
     if (filtroProdutoAtual && !s.itens.some(it => (it.produto || '').toLowerCase().includes(filtroProdutoAtual))) return;
     if (filtroFornecedorAtual && !solicitacaoTemFornecedor(s, filtroFornecedorAtual)) return;
     if (filtroNumeroAtual && !solicitacaoTemNumero(s, filtroNumeroAtual)) return;
+    if (!solicitacaoNoSetor(s, filtroSetorConsumoAtual)) return;
     if (contagens[s.grupo] != null) contagens[s.grupo]++;
   });
   GRUPOS_HISTORICO.forEach(g => {
@@ -1168,7 +1206,8 @@ function renderHistorico(){
     (!filtroFuncionarioAtual || [s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, filtroFuncionarioAtual))) &&
     (!filtroProdutoAtual || s.itens.some(it => (it.produto || '').toLowerCase().includes(filtroProdutoAtual))) &&
     (!filtroFornecedorAtual || solicitacaoTemFornecedor(s, filtroFornecedorAtual)) &&
-    (!filtroNumeroAtual || solicitacaoTemNumero(s, filtroNumeroAtual))
+    (!filtroNumeroAtual || solicitacaoTemNumero(s, filtroNumeroAtual)) &&
+    solicitacaoNoSetor(s, filtroSetorConsumoAtual)
   );
   if (!filtrados.length){
     lista.innerHTML = '<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação nesse grupo.</p>';
@@ -1494,6 +1533,7 @@ function setTab(tab){
   document.querySelectorAll('#tabsMain .tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
   document.getElementById('listItems').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   document.getElementById('historicoView').classList.toggle('hidden', tab !== 'historico');
+  document.getElementById('boxFiltroSetorConsumo').classList.toggle('hidden', tab !== 'historico');
   document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
   document.getElementById('fabAdd').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   if (tab === 'admin') carregarAdmin();
