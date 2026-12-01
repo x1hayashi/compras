@@ -1174,6 +1174,16 @@ function tituloPorGrupo(s){
   return `Pedido nº ${s.numeroPedido || '—'}`;
 }
 
+// Etapas 5–8 (pedido): o título leva os destinos do pedido ("Pedido nº 123 — 📦 A, 🌱 B").
+const GRUPOS_PEDIDO_HISTORICO = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
+
+// Título completo do card de pedido: tituloPorGrupo(s) + " — " + destinosPedido (se houver).
+// destinosPedido vem pronto do proxy (pedidoscomprasdestinacoes), já ordenado e separado por ", ".
+function tituloPedidoComDestinos(s){
+  const destinos = s.destinosPedido ? String(s.destinosPedido).replace(/\s+/g, ' ').trim() : '';
+  return destinos ? `${tituloPorGrupo(s)} — ${destinos}` : tituloPorGrupo(s);
+}
+
 const GRUPOS_HISTORICO = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
 
 function atualizarContadoresStepper(){
@@ -1225,12 +1235,13 @@ function renderHistorico(){
 
     // Título com a observação do estágio: "Solicitação Nº 590 — obs" (obs da solicitação),
     // "Cotação nº 123 — observação" (obsCotacao = cotacoes.observacao) ou
-    // "Pedido nº 123 — observação" (obsPedido = observação do pedido, se o proxy enviar; vazia → só o título).
+    // "Pedido nº 123 — DESTINO A, DESTINO B" (destinosPedido = destinos distintos do pedido, vindos de
+    // pedidoscomprasdestinacoes, do mais frequente por item ao menos; sem destino → só o título).
+    // Nas etapas de pedido o sufixo é só destinosPedido (nunca obs/obsCotacao/obsPedido).
     // Quebra linha pelo CSS (.hist-card-titulo) para mostrar o texto inteiro; tooltip com o texto completo.
     const obsBruta = (s.grupo === 'aberto' || s.grupo === 'aprovada_sem_cotacao') ? s.obs
       : (s.grupo === 'em_cotacao' || s.grupo === 'cotacao_aprovada') ? s.obsCotacao
-      : (s.grupo === 'pedido_aberto' || s.grupo === 'pedido_aprovado_aberto'
-        || s.grupo === 'pedido_aguardando_pagamento' || s.grupo === 'pedido_aprovado_concluido') ? s.obsPedido
+      : GRUPOS_PEDIDO_HISTORICO.includes(s.grupo) ? s.destinosPedido
       : null;
     const obsCard = obsBruta ? String(obsBruta).replace(/\s+/g, ' ').trim() : '';
     const tituloTexto = obsCard ? `${tituloPorGrupo(s)} — ${obsCard}` : tituloPorGrupo(s);
@@ -1437,7 +1448,8 @@ function exibirDetalheCard(s, modoForcado){
   const linhaSolic = linhaSolicitacao(s);
   const linhaCota = linhaCotacao(s);
   const linhaPed = linhaPedido(s);
-  const titulo = tituloPorGrupo(s);
+  // Etapas de pedido: mesmo título do card ("Pedido nº 123 — destinos", se houver).
+  const titulo = GRUPOS_PEDIDO_HISTORICO.includes(s.grupo) ? tituloPedidoComDestinos(s) : tituloPorGrupo(s);
   document.getElementById('histDetalheTitulo').textContent = titulo;
   document.getElementById('histDetalheSub').innerHTML = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
     .map(l => `<div>${l}</div>`).join('');
