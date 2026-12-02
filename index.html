@@ -1358,6 +1358,95 @@ function renderHistorico(){
   }).join('');
 }
 
+// ---- Propostas da cotação: uma coluna por PROPOSTA (idCotacaoFornecedor), não por nome ----
+// Mesma regra de compras-proxy/lib/propostasCotacao.js (testada lá). Um fornecedor pode mandar
+// 2+ propostas (marcas) na mesma cotação; agrupar pelo nome fazia uma sobrescrever a outra.
+function _propTexto(v){ return v == null ? '' : String(v).trim(); }
+function _propNomeFornecedor(p){ return _propTexto(p && p.fornecedor) || 'Fornecedor'; }
+// chave: idCotacaoFornecedor; dado antigo sem id → fornecedor+marca+idFicha+valores (nunca o nome sozinho)
+function _propChaveBase(p){
+  if (p && p.idCotacaoFornecedor != null && p.idCotacaoFornecedor !== '') return 'id:' + p.idCotacaoFornecedor;
+  return ['sem-id', _propNomeFornecedor(p), _propTexto(p && p.marcaObservacao),
+    p && p.idFicha != null ? p.idFicha : '',
+    p && p.valorUnitario != null ? Number(p.valorUnitario) : '',
+    p && p.valorTotal != null ? Number(p.valorTotal) : ''].join('|');
+}
+// [{chave, proposta}] do item; chaves repetidas no mesmo item ganham "#2", "#3"... (nada se perde)
+function propostasComChave(item){
+  const vistos = new Map();
+  return ((item && item.propostasCotacao) || []).filter(Boolean).map(p => {
+    const base = _propChaveBase(p);
+    const n = (vistos.get(base) || 0) + 1;
+    vistos.set(base, n);
+    return { chave: n === 1 ? base : base + '#' + n, proposta: p };
+  });
+}
+function _propCmpTexto(a, b){ return a.localeCompare(b, 'pt-BR', { sensitivity:'base' }); }
+function _propCmpId(a, b){
+  const na = Number(a), nb = Number(b);
+  const aOk = a != null && a !== '' && Number.isFinite(na);
+  const bOk = b != null && b !== '' && Number.isFinite(nb);
+  if (aOk && bOk) return na - nb;
+  if (aOk !== bOk) return aOk ? -1 : 1;
+  return _propCmpTexto(_propTexto(a), _propTexto(b));
+}
+// rótulo: "Fornecedor — MARCA" | "Fornecedor (proposta N)" (sem marca, 2+ do fornecedor) | "Fornecedor"
+function rotuloColunaProposta(coluna, posicao, qtdDoFornecedor){
+  if (coluna.marca) return coluna.fornecedor + ' — ' + coluna.marca;
+  if (qtdDoFornecedor > 1) return coluna.fornecedor + ' (proposta ' + posicao + ')';
+  return coluna.fornecedor;
+}
+// colunas ordenadas por fornecedor, marca, idCotacaoFornecedor
+function montarColunasPropostas(itens){
+  const porChave = new Map();
+  (itens || []).forEach(it => propostasComChave(it).forEach(({ chave, proposta: p }) => {
+    let col = porChave.get(chave);
+    if (!col){
+      col = { chave, idCotacaoFornecedor: p.idCotacaoFornecedor != null ? p.idCotacaoFornecedor : null,
+        idFicha: p.idFicha != null ? p.idFicha : null, fornecedor: _propNomeFornecedor(p), marcas: new Set(), observacao: null };
+      porChave.set(chave, col);
+    }
+    const marca = _propTexto(p.marcaObservacao);
+    if (marca) col.marcas.add(marca);
+    if (!col.observacao && _propTexto(p.observacao)) col.observacao = _propTexto(p.observacao);
+  }));
+  const colunas = Array.from(porChave.values()).map(c => {
+    const marca = c.marcas.size === 1 ? Array.from(c.marcas)[0] : '';
+    const { marcas, ...resto } = c;
+    return { ...resto, marca };
+  });
+  colunas.sort((a, b) => _propCmpTexto(a.fornecedor, b.fornecedor) || _propCmpTexto(a.marca, b.marca)
+    || _propCmpId(a.idCotacaoFornecedor, b.idCotacaoFornecedor) || _propCmpTexto(a.chave, b.chave));
+  const qtd = new Map(), pos = new Map();
+  colunas.forEach(c => qtd.set(c.fornecedor, (qtd.get(c.fornecedor) || 0) + 1));
+  colunas.forEach(c => {
+    const n = (pos.get(c.fornecedor) || 0) + 1;
+    pos.set(c.fornecedor, n);
+    c.rotulo = rotuloColunaProposta(c, n, qtd.get(c.fornecedor));
+  });
+  return colunas;
+}
+function propostaDaColuna(item, coluna){
+  const achada = propostasComChave(item).find(x => x.chave === coluna.chave);
+  return achada ? achada.proposta : null;
+}
+function propostaTemPreco(p){ return !!p && p.valorUnitario != null && Number(p.valorUnitario) > 0; }
+// menor unitário (> 0) entre TODAS as propostas do item
+function menorUnitarioDoItem(item){
+  let menor = Infinity;
+  ((item && item.propostasCotacao) || []).forEach(p => { if (propostaTemPreco(p) && Number(p.valorUnitario) < menor) menor = Number(p.valorUnitario); });
+  return menor;
+}
+function totalDaColunaProposta(itens, coluna){
+  let soma = 0;
+  (itens || []).forEach(it => { const p = propostaDaColuna(it, coluna); if (p && p.valorTotal != null) soma += Number(p.valorTotal) || 0; });
+  return soma;
+}
+function menorTotalColunas(totais){
+  const validos = (totais || []).filter(v => v > 0);
+  return validos.length ? Math.min(...validos) : Infinity;
+}
+
 function renderMatrizCotacao(s){
   const cotacaoDecidida = s.grupo !== 'em_cotacao';
   const estagioPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'].includes(s.grupo);
@@ -1365,32 +1454,21 @@ function renderMatrizCotacao(s){
   function formatarMoeda(v){
     return v == null ? '—' : Number(v).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
   }
-  // fornecedores únicos que cotaram algum item, em ordem alfabética
-  const fornecedoresSet = new Set();
-  s.itens.forEach(it => (it.propostasCotacao || []).forEach(p => { if (p.fornecedor) fornecedoresSet.add(p.fornecedor); }));
-  const fornecedores = Array.from(fornecedoresSet).sort((a,b) => a.localeCompare(b));
+  // uma coluna por proposta (idCotacaoFornecedor): fornecedor, marca, id
+  const colunas = montarColunasPropostas(s.itens);
 
   const container = document.getElementById('histDetalheTabela');
-  if (!fornecedores.length){
+  if (!colunas.length){
     container.innerHTML = '<p class="muted">Nenhuma proposta de fornecedor registrada ainda para essa cotação.</p>';
     return;
   }
 
-  // observação do fornecedor (nota geral dele nessa cotação — prazo, frete etc.), vinda do GSB
-  const obsPorFornecedor = {};
-  fornecedores.forEach(f => {
-    for (const it of s.itens){
-      const prop = (it.propostasCotacao || []).find(p => p.fornecedor === f && p.observacao);
-      if (prop){ obsPorFornecedor[f] = prop.observacao; break; }
-    }
-  });
-
-  const headerFornecedores = fornecedores.map(f => {
-    const obs = obsPorFornecedor[f];
-    const icone = obs ? ` <span title="${obs.replace(/"/g,'&quot;')}" style="cursor:help; color:var(--accent);">ⓘ</span>` : '';
-    return `<th colspan="2" style="padding:6px 4px; text-align:center; border-left:1px solid var(--border); max-width:150px; white-space:normal; word-break:break-word; height:44px; box-sizing:border-box; position:sticky; top:0; z-index:3; background:var(--card);">${f}${icone}</th>`;
+  // ⓘ = observação geral do fornecedor nessa proposta (prazo, frete etc.), vinda do GSB
+  const headerFornecedores = colunas.map(c => {
+    const icone = c.observacao ? ` <span title="${esc(c.observacao)}" style="cursor:help; color:var(--accent);">ⓘ</span>` : '';
+    return `<th colspan="2" style="padding:6px 4px; text-align:center; border-left:1px solid var(--border); max-width:150px; white-space:normal; word-break:break-word; height:44px; box-sizing:border-box; position:sticky; top:0; z-index:3; background:var(--card);">${esc(c.rotulo)}${icone}</th>`;
   }).join('');
-  const subHeader = fornecedores.map(() =>
+  const subHeader = colunas.map(() =>
     `<th style="padding:4px; font-weight:500; text-align:center; border-left:1px solid var(--border); position:sticky; top:44px; z-index:3; background:var(--card);">Unit.</th><th style="padding:4px; font-weight:500; text-align:center; position:sticky; top:44px; z-index:3; background:var(--card);">Total</th>`
   ).join('');
 
@@ -1417,17 +1495,12 @@ function renderMatrizCotacao(s){
   });
 
   const linhas = itensOrdenados.map(it => {
-    const porFornecedor = {};
-    (it.propostasCotacao || []).forEach(p => { if (p.fornecedor) porFornecedor[p.fornecedor] = p; });
-    let menorPreco = Infinity;
-    fornecedores.forEach(f => {
-      const p = porFornecedor[f];
-      if (p && p.valorUnitario != null && Number(p.valorUnitario) > 0 && Number(p.valorUnitario) < menorPreco) menorPreco = Number(p.valorUnitario);
-    });
+    // menor preço entre TODAS as propostas do item (inclusive 2+ do mesmo fornecedor)
+    const menorPreco = menorUnitarioDoItem(it);
     const qtdUm = Number(it.quantidade) === 1;
-    const celulas = fornecedores.map(f => {
-      const p = porFornecedor[f];
-      const semPreco = !p || p.valorUnitario == null || Number(p.valorUnitario) <= 0;
+    const celulas = colunas.map(c => {
+      const p = propostaDaColuna(it, c);
+      const semPreco = !propostaTemPreco(p);
       if (semPreco){
         return qtdUm
           ? `<td colspan="2" style="padding:4px; text-align:center; border-left:1px solid var(--border); color:var(--muted);">—</td>`
@@ -1435,7 +1508,8 @@ function renderMatrizCotacao(s){
       }
       const destacar = cotacaoDecidida ? p.aprovado : (Number(p.valorUnitario) > 0 && Number(p.valorUnitario) === menorPreco);
       const estilo = destacar ? 'font-weight:700; color:var(--lancada);' : '';
-      const marca = p.marcaObservacao
+      // 🏷️ só quando a marca do item não é a que já está no cabeçalho da coluna
+      const marca = p.marcaObservacao && String(p.marcaObservacao).trim() !== c.marca
         ? ` <span title="${String(p.marcaObservacao).replace(/"/g,'&quot;')}" style="cursor:help; font-size:11px;">🏷️</span>`
         : '';
       if (qtdUm){
@@ -1472,18 +1546,11 @@ function renderMatrizCotacao(s){
     </tr>`;
   }).join('');
 
-  // linha de total por fornecedor (soma do valor total de cada item cotado)
-  const totaisPorFornecedor = fornecedores.map(f => {
-    let soma = 0;
-    s.itens.forEach(it => {
-      const p = (it.propostasCotacao || []).find(pp => pp.fornecedor === f);
-      if (p && p.valorTotal != null) soma += Number(p.valorTotal) || 0;
-    });
-    return soma;
-  });
-  const menorTotal = Math.min(...totaisPorFornecedor.filter(v => v > 0));
-  const celulasTotal = fornecedores.map((f, i) => {
-    const soma = totaisPorFornecedor[i];
+  // linha de total por coluna/proposta (soma do valor total de cada item cotado nela)
+  const totaisPorColuna = colunas.map(c => totalDaColunaProposta(s.itens, c));
+  const menorTotal = menorTotalColunas(totaisPorColuna);
+  const celulasTotal = colunas.map((c, i) => {
+    const soma = totaisPorColuna[i];
     if (soma <= 0){
       return `<td colspan="2" style="padding:6px 4px; text-align:center; border-left:1px solid var(--border); color:var(--muted); font-weight:700;">—</td>`;
     }
@@ -1582,7 +1649,7 @@ function exibirDetalheCard(s, modoForcado){
     const outrasPropostas = propostas.filter(p => !p.aprovado);
     const listaPropostas = outrasPropostas.length
       ? `<div style="margin-top:4px;">` + outrasPropostas.map(p => `
-          <div class="muted" style="font-size:12px;">${p.fornecedor || 'Fornecedor'}: ${formatarMoeda(p.valorUnitario)} (unit.)${p.marcaObservacao ? ` <span title="${String(p.marcaObservacao).replace(/"/g,'&quot;')}" style="cursor:help;">🏷️</span>` : ''}${cotacaoDecidida ? ' — não venceu' : ''}</div>
+          <div class="muted" style="font-size:12px;">${esc(p.fornecedor || 'Fornecedor')}${p.marcaObservacao && String(p.marcaObservacao).trim() ? ' — ' + esc(String(p.marcaObservacao).trim()) : ''}: ${formatarMoeda(p.valorUnitario)} (unit.)${cotacaoDecidida ? ' — não venceu' : ''}</div>
         `).join('') + `</div>`
       : '';
     let celulaEntrega = '';
