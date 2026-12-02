@@ -127,6 +127,9 @@
   .segmento{display:inline-flex; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:3px;}
   .segmento button{background:transparent; color:var(--muted-strong); padding:8px 14px; min-height:40px; font-size:13px; border-radius:8px;}
   .segmento button.ativo{background:var(--accent); color:#fff;}
+  /* toggle "Só com ⚠️" no .filtros-grid: mesma altura dos inputs, ativo = estilo do .segmento */
+  .filtro-toggle{width:100%; min-height:44px; padding:11px 12px; background:#fff; color:var(--muted-strong); border:1px solid var(--border); font-size:15px; font-weight:600; text-align:left;}
+  .filtro-toggle[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff;}
   .periodo-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;}
   .periodo-acoes{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
   .periodo-acoes button{flex:1 1 auto;}
@@ -182,8 +185,8 @@
     }
     #listItems .card, #historicoLista .card{margin-bottom:0;}
 
-    /* filtros (solicitante / setor / produto / fornecedor / número): até 5 lado a lado; os
-       visíveis variam (escopo "Minhas" esconde o solicitante, setor só no Histórico), então
+    /* filtros (solicitante / setor / produto / fornecedor / número / só com ⚠️): até 6 lado a lado; os
+       visíveis variam (escopo "Minhas" esconde o solicitante, setor e ⚠️ só no Histórico), então
        auto-fit faz os que sobram ocuparem a linha toda */
     #listView > .filtros-grid{max-width:none; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));}
 
@@ -342,6 +345,10 @@
         <label for="filtroNumero" style="margin:0 0 4px;">Nº solic./cotação/pedido</label>
         <input id="filtroNumero" placeholder="Número" inputmode="numeric" oninput="onFiltroNumeroChange()" style="padding-right:36px;">
         <button id="btnLimparNumero" onclick="limparFiltroNumero()" class="hidden btn-limpar" title="Limpar número" aria-label="Limpar número">✕</button>
+      </div>
+      <div id="boxFiltroSoAlerta" class="hidden">
+        <label id="lblFiltroSoAlerta" style="margin:0 0 4px;">Possível duplicidade</label>
+        <button type="button" id="filtroSoAlerta" class="filtro-toggle" aria-pressed="false" aria-describedby="lblFiltroSoAlerta" onclick="alternarFiltroSoAlerta()">Só com ⚠️ (<span id="filtroSoAlertaQtd">0</span>)</button>
       </div>
     </div>
     <div class="tabs" id="tabsMain">
@@ -932,6 +939,14 @@ let pagamentosOrdenacao = { coluna: 'novoVencimento', direcao: 'asc' };
 let pagamentosSelecionados = new Set();
 let filtroNumeroAtual = '';
 let filtroSetorConsumoAtual = '';
+let filtroSoAlertaAtual = false; // "Só com ⚠️" (só Histórico); em memória, não persiste
+
+// Toggle "Só com ⚠️": restringe o Histórico aos cards com alertaDuplicata (detecção é no proxy)
+function alternarFiltroSoAlerta(){
+  filtroSoAlertaAtual = !filtroSoAlertaAtual;
+  document.getElementById('filtroSoAlerta').setAttribute('aria-pressed', String(filtroSoAlertaAtual));
+  if (currentTab === 'historico') renderHistorico();
+}
 
 // Setor de consumo (setorNome vem do proxy nos cards do Histórico); o filtro só aparece/age no Histórico
 function onFiltroSetorConsumoChange(){
@@ -1194,24 +1209,57 @@ function tituloPedidoComDestinos(s){
 
 const GRUPOS_HISTORICO = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
 
-function atualizarContadoresStepper(){
-  const contagens = {};
-  GRUPOS_HISTORICO.forEach(g => contagens[g] = 0);
-  historicoDados.forEach(s => {
-    if (s.filialSigla && s.filialSigla !== currentFilialSigla) return;
-    if (filtroFuncionarioAtual && ![s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, filtroFuncionarioAtual))) return;
-    if (filtroProdutoAtual && !s.itens.some(it => (it.produto || '').toLowerCase().includes(filtroProdutoAtual))) return;
-    if (filtroFornecedorAtual && !solicitacaoTemFornecedor(s, filtroFornecedorAtual)) return;
-    if (filtroNumeroAtual && !solicitacaoTemNumero(s, filtroNumeroAtual)) return;
-    if (!solicitacaoNoSetor(s, filtroSetorConsumoAtual)) return;
-    if (contagens[s.grupo] != null) contagens[s.grupo]++;
+// Filtros do Histórico (exceto etapa e "Só com ⚠️"): filial, solicitante, produto, fornecedor,
+// número e setor. Período e Minhas/Todas já vêm aplicados pela API em historicoDados.
+// Usado por renderHistorico() e atualizarContadoresStepper() — lista e badges ficam coerentes.
+function passaFiltrosHistorico(s, f){
+  return (!s.filialSigla || s.filialSigla === f.filialSigla) &&
+    (!f.funcionario || [s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, f.funcionario))) &&
+    (!f.produto || (s.itens || []).some(it => (it.produto || '').toLowerCase().includes(f.produto))) &&
+    (!f.fornecedor || solicitacaoTemFornecedor(s, f.fornecedor)) &&
+    (!f.numero || solicitacaoTemNumero(s, f.numero)) &&
+    solicitacaoNoSetor(s, f.setor);
+}
+function cardTemAlertaDuplicata(s){
+  return !!mensagemDuplicata(s);
+}
+// Badges por etapa + total de cards com ⚠️ (todas as etapas) entre os que passam nos outros filtros.
+// Com f.soAlerta, os badges contam só os cards com ⚠️; comAlerta não depende do toggle.
+function contagensHistorico(dados, f, grupos){
+  const porGrupo = {};
+  grupos.forEach(g => porGrupo[g] = 0);
+  let comAlerta = 0;
+  dados.forEach(s => {
+    if (!passaFiltrosHistorico(s, f)) return;
+    const alerta = cardTemAlertaDuplicata(s);
+    if (alerta && porGrupo[s.grupo] != null) comAlerta++;
+    if (f.soAlerta && !alerta) return;
+    if (porGrupo[s.grupo] != null) porGrupo[s.grupo]++;
   });
+  return { porGrupo, comAlerta };
+}
+function filtrosHistoricoAtuais(){
+  return {
+    filialSigla: currentFilialSigla,
+    funcionario: filtroFuncionarioAtual,
+    produto: filtroProdutoAtual,
+    fornecedor: filtroFornecedorAtual,
+    numero: filtroNumeroAtual,
+    setor: filtroSetorConsumoAtual,
+    soAlerta: filtroSoAlertaAtual,
+  };
+}
+
+function atualizarContadoresStepper(){
+  const { porGrupo: contagens, comAlerta } = contagensHistorico(historicoDados, filtrosHistoricoAtuais(), GRUPOS_HISTORICO);
   GRUPOS_HISTORICO.forEach(g => {
     const el = document.getElementById('stepBadge-' + g);
     if (!el) return;
     el.textContent = contagens[g];
     el.classList.toggle('zero', contagens[g] === 0);
   });
+  const qtd = document.getElementById('filtroSoAlertaQtd');
+  if (qtd) qtd.textContent = comAlerta;
 }
 
 // ── Possível duplicidade (alertaDuplicata do proxy) ──
@@ -1285,18 +1333,16 @@ function renderHistorico(){
     return;
   }
   atualizarContadoresStepper();
+  const f = filtrosHistoricoAtuais();
   const filtrados = historicoDados.filter(s =>
-    (!s.filialSigla || s.filialSigla === currentFilialSigla) &&
     s.grupo === currentGrupoHistorico &&
-    (!filtroFuncionarioAtual || [s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, filtroFuncionarioAtual))) &&
-    (!filtroProdutoAtual || s.itens.some(it => (it.produto || '').toLowerCase().includes(filtroProdutoAtual))) &&
-    (!filtroFornecedorAtual || solicitacaoTemFornecedor(s, filtroFornecedorAtual)) &&
-    (!filtroNumeroAtual || solicitacaoTemNumero(s, filtroNumeroAtual)) &&
-    solicitacaoNoSetor(s, filtroSetorConsumoAtual)
+    passaFiltrosHistorico(s, f) &&
+    (!f.soAlerta || cardTemAlertaDuplicata(s))
   );
   fecharAlertaDuplicata();
   if (!filtrados.length){
-    lista.innerHTML = '<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação nesse grupo.</p>';
+    const msgVazia = f.soAlerta ? 'Nenhum card com alerta nesse grupo.' : 'Nenhuma solicitação nesse grupo.';
+    lista.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">${msgVazia}</p>`;
     return;
   }
   lista.innerHTML = filtrados.map(s=>{
@@ -1712,6 +1758,7 @@ function setTab(tab){
   document.getElementById('listItems').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   document.getElementById('historicoView').classList.toggle('hidden', tab !== 'historico');
   document.getElementById('boxFiltroSetorConsumo').classList.toggle('hidden', tab !== 'historico');
+  document.getElementById('boxFiltroSoAlerta').classList.toggle('hidden', tab !== 'historico');
   document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
   document.getElementById('fabAdd').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   if (tab === 'admin') carregarAdmin();
