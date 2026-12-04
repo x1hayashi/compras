@@ -1,0 +1,245 @@
+// Testa as funções puras do painel de estoque (estoque.html, arquivo único).
+// Rodar: node --test tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const html = readFileSync(new URL('../estoque.html', import.meta.url), 'utf8');
+function extrair(nome){
+  const ini = html.indexOf(`function ${nome}(`);
+  assert.ok(ini >= 0, `função ${nome} não encontrada`);
+  let i = html.indexOf('{', ini), prof = 0;
+  for (; i < html.length; i++){
+    if (html[i] === '{') prof++;
+    else if (html[i] === '}' && --prof === 0) return html.slice(ini, i + 1);
+  }
+  throw new Error(`fim de ${nome} não encontrado`);
+}
+const nomes = ['esc','num','normalizar','textoBusca','parseIsoLocal','diasDesde','maxIso','ehParado','diasParadoEfetivo',
+  'passaFiltrosLinha','passaFiltrosEstado','comoLinhaLocal','agregarPorProduto','aplicarFiltros','calcularKpis',
+  'valorPorGrupo','limitarGrupos','tipoCampo','valorOrdenacao','ordenarLinhas','fmtNum','fmtMoeda','fmtPct','fmtData',
+  'fmtDataHora','classeCobertura','csvTexto','csvNum','gerarCsv','gerarCsvExtrato','rotuloOrigem','detectarLacunas',
+  'ordenarMovsAsc','serieSaldo','caminhoDegraus','inicioPeriodo','estadoPadrao','estadoDeHash','hashDeEstado'];
+const ctx = vm.createContext({});
+vm.runInContext(nomes.map(extrair).join('\n'), ctx);
+const F = ctx;
+const plain = (o) => JSON.parse(JSON.stringify(o));
+
+const REF = new Date(2026, 11, 4, 12, 0, 0).getTime(); // 04/12/2026 12:00 local
+function it(o){
+  return { filial: 1, filialSigla: 'HGO', idLocal: 10, local: 'ALMOX CENTRAL', idProduto: 1, produto: 'ÓLEO 15W40',
+    unidade: 'LT', idGrupo: 3, grupo: 'LUBRIFICANTES', saldo: 10, custoMedio: 20, valor: 200,
+    ultMov: '2026-11-01T10:00:00', ultEntrada: '2026-10-01T08:00:00', ultSaida: '2026-11-01T10:00:00',
+    consumo: 0, diasConsumo: 365, ...o };
+}
+const ITENS = [
+  it({}),                                                                                           // HGO ALMOX, óleo
+  it({ idLocal: 11, local: 'OFICINA', saldo: 5, valor: 110, custoMedio: 22, ultMov: '2026-01-10T09:00:00', ultSaida: null, ultEntrada: '2026-01-10T09:00:00', consumo: 73 }), // mesmo produto, outro local
+  it({ filial: 2, filialSigla: 'HBA', idLocal: 20, local: 'ALMOX BA', idProduto: 2, produto: 'Filtro de ar', idGrupo: 5, grupo: 'PEÇAS', saldo: 3, valor: 900, custoMedio: 300, ultMov: '2025-01-01T00:00:00', ultEntrada: '2025-01-01T00:00:00', ultSaida: null }),
+  it({ idProduto: 3, produto: 'Graxa azul', saldo: 0, valor: 0, custoMedio: 0, ultMov: '2026-12-01T00:00:00' }),
+  it({ idProduto: 4, produto: 'Luva nitrílica', idGrupo: 6, grupo: 'EPI', saldo: 100, valor: 500, custoMedio: 5, ultMov: null, ultEntrada: null, ultSaida: null }),
+];
+const filtro = (o = {}) => ({ ...F.estadoPadrao().f, ...o });
+
+test('normalizar: sem acento, sem caixa, espaços colapsados', () => {
+  assert.equal(F.normalizar('  ÓLEO   Hidráulico '), 'oleo hidraulico');
+  assert.equal(F.normalizar('Ração/Farelo'), 'racao/farelo');
+  assert.equal(F.normalizar(null), '');
+  assert.equal(F.textoBusca(it({})), 'oleo 15w40 lubrificantes 1');
+});
+
+test('filtros por linha: filial, local, grupo e busca (nome, grupo, código, vários termos)', () => {
+  const nomesDe = (f) => ITENS.filter((x) => F.passaFiltrosLinha(x, f)).map((x) => `${x.idProduto}@${x.idLocal}`);
+  assert.deepEqual(nomesDe(filtro({ filial: 'HBA' })), ['2@20']);
+  assert.deepEqual(nomesDe(filtro({ local: '11' })), ['1@11']);
+  assert.deepEqual(nomesDe(filtro({ grupo: '6' })), ['4@10']);
+  assert.deepEqual(nomesDe(filtro({ q: 'oleo' })), ['1@10', '1@11']);
+  assert.deepEqual(nomesDe(filtro({ q: 'PEÇAS' })), ['2@20']);          // grupo, com acento
+  assert.deepEqual(nomesDe(filtro({ q: 'luva nitri' })), ['4@10']);     // todos os termos
+  assert.deepEqual(nomesDe(filtro({ q: '4' })).includes('4@10'), true); // código
+  assert.deepEqual(nomesDe(filtro({ filial: 'HGO', grupo: '3', q: 'graxa' })), ['3@10']);
+});
+
+test('filtros combinados com só com saldo e parados (produto + local)', () => {
+  const ids = (f, ver = 'local') => F.aplicarFiltros(ITENS, f, ver, REF).map((x) => `${x.idProduto}@${x.idLocal}`);
+  assert.deepEqual(ids(filtro()), ['1@10', '1@11', '2@20', '4@10']);          // só com saldo (padrão)
+  assert.deepEqual(ids(filtro({ saldo: false })).length, 5);
+  assert.deepEqual(ids(filtro({ parados: 180 })), ['1@11', '2@20', '4@10']);   // ultMov null conta como parado
+  assert.deepEqual(ids(filtro({ parados: 365 })), ['2@20', '4@10']);
+  assert.deepEqual(ids(filtro({ filial: 'HGO', local: '11', grupo: '3', q: 'óleo', parados: 90 })), ['1@11']);
+  assert.deepEqual(ids(filtro({ filial: 'HGO', local: '11', grupo: '3', q: 'óleo', parados: 400 })), []);
+});
+
+test('agregação por produto: soma saldo/valor, custo médio, datas máximas, consumo e cobertura', () => {
+  const ag = F.agregarPorProduto(ITENS.filter((x) => x.idProduto === 1));
+  assert.equal(ag.length, 1);
+  const a = ag[0];
+  assert.equal(a.saldo, 15);
+  assert.equal(a.valor, 310);
+  assert.ok(Math.abs(a.custoMedio - 310 / 15) < 1e-9);
+  assert.equal(a.ultMov, '2026-11-01T10:00:00');
+  assert.equal(a.ultEntrada, '2026-10-01T08:00:00');
+  assert.equal(a.ultSaida, '2026-11-01T10:00:00');
+  assert.equal(a.consumo, 73);
+  assert.ok(Math.abs(a.consumoMensal - 6) < 1e-9);         // 73 / (365/30)
+  assert.ok(Math.abs(a.coberturaDias - 75) < 1e-9);        // 15 / (73/365)
+  assert.equal(a.nLocais, 2);
+  assert.equal(a.locais[0].idLocal, 10);                   // local de maior valor primeiro
+  assert.equal(a.local, '2 locais');
+  // saldo 0 → custo médio null; sem consumo → cobertura null
+  const z = F.agregarPorProduto([ITENS[3]])[0];
+  assert.equal(z.custoMedio, null);
+  assert.equal(z.coberturaDias, null);
+  assert.equal(z.consumoMensal, 0);
+  assert.equal(z.idLocal, 10);                              // 1 local: mantém filial/local
+  // filtro de local antes da agregação
+  const soOficina = F.aplicarFiltros(ITENS, filtro({ local: '11' }), 'produto', REF);
+  assert.equal(soOficina.length, 1); assert.equal(soOficina[0].saldo, 5);
+});
+
+test('KPIs: itens com saldo, valor total, parados e valor parado', () => {
+  const linhas = F.aplicarFiltros(ITENS, filtro({ saldo: false }), 'produto', REF);
+  const k = F.calcularKpis(linhas, 180, REF);
+  assert.equal(k.comSaldo, 3);              // óleo (15), filtro (3), luva (100); graxa tem 0
+  assert.equal(k.valorTotal, 1710);
+  assert.equal(k.parados, 2);               // filtro (2025) e luva (nunca); óleo mexeu em nov
+  assert.equal(k.valorParado, 1400);
+  assert.ok(Math.abs(k.pctParado - 1400 / 1710 * 100) < 1e-9);
+  const kl = F.calcularKpis(F.aplicarFiltros(ITENS, filtro(), 'local', REF), 180, REF);
+  assert.equal(kl.comSaldo, 4);
+  assert.equal(kl.parados, 3);              // a OFICINA do óleo está parada desde jan
+  assert.equal(F.diasParadoEfetivo(filtro()), 180);
+  assert.equal(F.diasParadoEfetivo(filtro({ parados: 90 })), 90);
+  assert.equal(F.calcularKpis([], 180, REF).pctParado, 0);
+});
+
+test('valor por grupo ignora o filtro de grupo e ordena desc; Outros agrupa os pequenos', () => {
+  const f = filtro({ grupo: '6' });
+  const semGrupo = F.aplicarFiltros(ITENS, { ...f, grupo: '' }, 'produto', REF);
+  const { total, grupos } = F.valorPorGrupo(semGrupo);
+  assert.equal(total, 1710);
+  assert.deepEqual(plain(grupos.map((g) => [g.grupo, g.valor])), [['PEÇAS', 900], ['EPI', 500], ['LUBRIFICANTES', 310]]);
+  assert.ok(Math.abs(grupos.reduce((s, g) => s + g.pct, 0) - 100) < 1e-9);
+  const muitos = Array.from({ length: 14 }, (_, i) => ({ idGrupo: i, grupo: 'G' + i, valor: 100 - i, pct: 1, itens: 1 }));
+  const lim = F.limitarGrupos(muitos, 10, '13');
+  assert.equal(lim.length, 12);              // 10 + selecionado + Outros
+  assert.equal(lim[10].idGrupo, 13);
+  assert.equal(lim[11].outros, true);
+  assert.equal(lim[11].valor, (100 - 10) + (100 - 11) + (100 - 12));
+  assert.equal(F.limitarGrupos(muitos.slice(0, 11), 10, '').length, 11); // 11 grupos: não vale um "Outros" de 1
+});
+
+test('ordenação: números, datas nulas por último, texto pt-BR', () => {
+  const L = [
+    { produto: 'Óleo', saldo: 5, ultSaida: '2026-01-01T00:00:00', coberturaDias: null },
+    { produto: 'abacaxi', saldo: 50, ultSaida: null, coberturaDias: 10 },
+    { produto: 'Zinco', saldo: 1, ultSaida: '2026-06-01T00:00:00', coberturaDias: 400 },
+    { produto: 'Égua', saldo: 10, ultSaida: '2025-06-01T00:00:00', coberturaDias: 30 },
+  ];
+  const p = (arr) => arr.map((x) => x.produto);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'saldo', 'desc')), ['abacaxi', 'Égua', 'Óleo', 'Zinco']);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'saldo', 'asc')), ['Zinco', 'Óleo', 'Égua', 'abacaxi']);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'ultSaida', 'desc')), ['Zinco', 'Óleo', 'Égua', 'abacaxi']);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'ultSaida', 'asc')), ['Égua', 'Óleo', 'Zinco', 'abacaxi']);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'coberturaDias', 'asc')), ['abacaxi', 'Égua', 'Zinco', 'Óleo']);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'produto', 'asc')), ['abacaxi', 'Égua', 'Óleo', 'Zinco']);
+  assert.deepEqual(p(F.ordenarLinhas(L, 'produto', 'desc')), ['Zinco', 'Óleo', 'Égua', 'abacaxi']);
+});
+
+test('formatação pt-BR', () => {
+  assert.equal(F.fmtMoeda(1234.5), 'R$ 1.234,50');
+  assert.equal(F.fmtMoeda(45462958.39), 'R$ 45.462.958,39');
+  assert.equal(F.fmtMoeda(null), '—');
+  assert.equal(F.fmtNum(1234.5678), '1.234,57');
+  assert.equal(F.fmtNum(10), '10');
+  assert.equal(F.fmtNum('2.5'), '2,5');
+  assert.equal(F.fmtData('2026-03-07T10:20:00'), '07/03/2026');
+  assert.equal(F.fmtData(null), '—');
+  assert.equal(F.fmtDataHora('2026-03-07T10:20:00'), '07/03/2026 10:20');
+  assert.equal(F.fmtPct(12.345), '12,3%');
+  assert.deepEqual(plain(F.classeCobertura(null)), { cls: 'cob-sem', txt: 'sem consumo' });
+  assert.equal(F.classeCobertura(29.6).cls, 'cob-verm');
+  assert.equal(F.classeCobertura(30).cls, 'cob-ambar');
+  assert.equal(F.classeCobertura(90).cls, 'cob-ambar');
+  assert.equal(F.classeCobertura(200).cls, 'cob-verde');
+  assert.equal(F.classeCobertura(365).cls, 'cob-verde');
+  assert.equal(F.classeCobertura(1200).cls, 'cob-excesso');
+  assert.equal(F.classeCobertura(1200).txt, '1.200 d · excesso');
+  assert.equal(F.esc('<b a="1">&\''), '&lt;b a=&quot;1&quot;&gt;&amp;&#39;');
+});
+
+test('CSV: BOM, ponto e vírgula, vírgula decimal, aspas e injeção de fórmula', () => {
+  const linhas = [
+    { produto: 'Tubo 1/2" "PVC"', idProduto: 7, grupo: '=HYPERLINK("x")', nLocais: 2, saldo: 1234.5, unidade: 'UN', custoMedio: 2.25,
+      valor: 2777.63, ultEntrada: '2026-01-02T00:00:00', ultSaida: null, ultMov: '2026-01-02T00:00:00', consumoMensal: 0, coberturaDias: null },
+    { produto: '+cmd', idProduto: 8, grupo: '-x', nLocais: 1, saldo: -0.5, unidade: '@u', custoMedio: null, valor: 0,
+      ultEntrada: null, ultSaida: null, ultMov: null, consumoMensal: 3.333, coberturaDias: 45.6 },
+  ];
+  const csv = F.gerarCsv(linhas, 'produto');
+  assert.equal(csv.charCodeAt(0), 0xFEFF);
+  const ls = csv.slice(1).trimEnd().split('\r\n');
+  assert.equal(ls.length, 3);
+  assert.ok(ls[0].startsWith('"Produto";"Código";"Grupo";"Locais";"Saldo"'));
+  assert.equal(ls[1], '"Tubo 1/2"" ""PVC""";"7";"\'=HYPERLINK(""x"")";2;1234,5;"UN";2,25;2777,63;"02/01/2026";"";"02/01/2026";0;');
+  assert.equal(ls[2], '"\'+cmd";"8";"\'-x";1;-0,5;"\'@u";;0;"";"";"";3,33;46');
+  const csvLocal = F.gerarCsv(linhas.map((l) => ({ ...l, filialSigla: 'HGO', local: 'ALMOX; 1' })), 'local');
+  assert.ok(csvLocal.includes('"Filial";"Local"'));
+  assert.ok(csvLocal.includes('"HGO";"ALMOX; 1"'));
+  const ext = F.gerarCsvExtrato([{ data: '2026-01-02T08:30:00', documento: '=1+1', origem: 'F_UTIL', tipo: 'Saida', quantidade: -2, valorUnitario: 1.5, valorOperacao: -3, saldo: 8, custoMedio: 1.5, valorTotal: 12, lacuna: true }]);
+  assert.equal(ext.charCodeAt(0), 0xFEFF);
+  assert.ok(ext.includes('"02/01/2026 08:30";"\'=1+1";"Utilização (consumo)";"Saída";-2;1,5;-3;8;1,5;12;"sim"'));
+});
+
+test('extrato: rótulos de origem e detecção de lacunas', () => {
+  assert.equal(F.rotuloOrigem('F_UTIL'), 'Utilização (consumo)');
+  assert.equal(F.rotuloOrigem('F_NF_COMPRA'), 'Entrada por NF de compra');
+  assert.equal(F.rotuloOrigem('F_UTIL_TR_SAIDA'), 'Transferência (saída)');
+  assert.equal(F.rotuloOrigem('F_TICK_ENTRADA'), 'Ticket (entrada)');
+  assert.equal(F.rotuloOrigem('FABRICA_SAIDA'), 'Fábrica (saída)');
+  assert.equal(F.rotuloOrigem('DEV_TICKET'), 'Devolução de ticket');
+  assert.equal(F.rotuloOrigem('XYZ_NOVO'), 'XYZ_NOVO');
+  assert.equal(F.rotuloOrigem('toString'), 'toString');
+  const movs = [
+    { data: '2026-01-01T00:00:00', quantidade: 10, saldo: 10 },
+    { data: '2026-01-05T00:00:00', quantidade: -3, saldo: 7 },
+    { data: '2026-01-09T00:00:00', quantidade: -2, saldo: 4 },        // esperado 5 → lacuna
+    { data: '2026-01-10T00:00:00', quantidade: 1.0004, saldo: 5.0001 }, // dentro da tolerância
+    { data: '2026-01-11T00:00:00', quantidade: '-1', saldo: '4.0001' },
+  ];
+  const r = F.detectarLacunas(movs);
+  assert.deepEqual(plain(r.map((m) => m.lacuna)), [false, false, true, false, false]);
+  assert.equal(r[2].saldoEsperado, 5);
+  assert.equal(movs[2].lacuna, undefined); // não altera a entrada
+});
+
+test('extrato: ordem cronológica, série do gráfico e caminho em degraus', () => {
+  const movs = [
+    { data: '2026-02-01T00:00:00', saldo: 4, quantidade: -1 },
+    { data: '2026-01-01T00:00:00', saldo: 5, quantidade: 5 },
+    { data: null, saldo: 9 },
+    { data: '2026-02-01T00:00:00', saldo: 3, quantidade: -1 },
+  ];
+  const asc = F.ordenarMovsAsc(movs);
+  assert.deepEqual(plain(asc.map((m) => m.saldo)), [5, 4, 3, 9]);    // estável no empate; sem data por último
+  const s = F.serieSaldo(asc);
+  assert.equal(s.length, 3);
+  assert.deepEqual(plain(s.map((p) => p.saldo)), [5, 4, 3]);
+  assert.ok(s[0].t < s[1].t && s[1].t === s[2].t);
+  assert.equal(F.caminhoDegraus([{ x: 0, y: 50 }, { x: 10, y: 40 }, { x: 25.55, y: 60 }], 100), 'M0 50 H10 V40 H25.6 V60 H100');
+  assert.equal(F.caminhoDegraus([], 10), '');
+  assert.equal(F.inicioPeriodo('12', REF), '2025-12-04');
+  assert.equal(F.inicioPeriodo('24', REF), '2024-12-04');
+  assert.equal(F.inicioPeriodo('tudo', REF), null);
+});
+
+test('estado ↔ URL (hash)', () => {
+  const e = F.estadoDeHash('#filial=HGO&grupo=3&q=%C3%B3leo%20hid&saldo=1&parados=180&ver=produto');
+  assert.deepEqual(plain(e), { f: { filial: 'HGO', local: '', grupo: '3', q: 'óleo hid', saldo: true, parados: 180 }, ver: 'produto', ord: 'valor', dir: 'desc' });
+  assert.equal(F.hashDeEstado(e), '#filial=HGO&grupo=3&q=%C3%B3leo%20hid&saldo=1&parados=180&ver=produto');
+  const lixo = F.estadoDeHash('#filial=<script>&local=1;drop&grupo=abc&parados=-5&ver=x&ord=__proto__&dir=up&q=%E0%A4%A');
+  assert.deepEqual(plain(lixo), plain(F.estadoPadrao()));
+  const e2 = F.estadoDeHash('#saldo=0&ver=local&ord=produto&dir=asc&local=12');
+  assert.equal(e2.f.saldo, false); assert.equal(e2.ver, 'local'); assert.equal(e2.f.local, '12');
+  assert.equal(F.hashDeEstado(e2), '#local=12&saldo=0&ver=local&ord=produto&dir=asc');
+});
