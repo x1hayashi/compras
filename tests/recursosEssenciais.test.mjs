@@ -87,6 +87,14 @@ export function recursosFaltando(src){
   if (!/onclick\s*=\s*["']desfazerVinculoGsb\(this\)["'][^>]*>Desfazer vínculo</.test(src)) falta.push('vínculo GSB: botão “Desfazer vínculo”');
   if (!/\$\{htmlVinculoGsbDoCard\(s\)\}/.test(src)) falta.push('vínculo GSB: render() não mostra o bloco');
   if (!/📱 Pedido do app nº/.test(src) || conta(src, /(?<!function )htmlLinhaVinculoApp\(s\)/) < 2) falta.push('vínculo GSB: linha “Pedido do app nº” no Histórico');
+  // carregamento: aviso inicial, esqueleto da lista, chip de segundo plano, "Tentar de novo", só 401 desloga
+  if (!/<div id="carregandoApp"[^>]*role="status"[^>]*aria-live="polite"/.test(src)) falta.push('carregamento: aviso inicial #carregandoApp');
+  if (!/class="spinner"/.test(src)) falta.push('carregamento: spinner do aviso inicial');
+  if (!/Ainda carregando… o servidor pode estar acordando/.test(src)) falta.push('carregamento: aviso de servidor acordando');
+  if (!/Carregando solicitações…/.test(src) || !/class="card esqueleto"/.test(src)) falta.push('carregamento: esqueleto “Carregando solicitações…”');
+  if (!/<div id="bgChip"[^>]*>[\s\S]{0,120}Atualizando…<\/div>/.test(src)) falta.push('carregamento: chip “Atualizando…”');
+  if (conta(src, />Tentar de novo</) < 2) falta.push('carregamento: botões “Tentar de novo”');
+  if (!/function\s+acaoErroInit\s*\(/.test(src) || !/acaoErroInit\(e\) === 'deslogar'/.test(src)) falta.push('carregamento: só 401 desloga (acaoErroInit)');
   return falta;
 }
 
@@ -195,4 +203,12 @@ test('sem o vínculo com o GSB é denunciado', () => {
   assert.deepEqual(recursosFaltando(html.replace(/>Desfazer vínculo</g, '><')), ['vínculo GSB: botão “Desfazer vínculo”']);
   assert.deepEqual(recursosFaltando(html.replace(/\$\{htmlVinculoGsbDoCard\(s\)\}/g, '')), ['vínculo GSB: render() não mostra o bloco']);
   assert.deepEqual(recursosFaltando(html.replace(/📱 Pedido do app nº/g, 'x')), ['vínculo GSB: linha “Pedido do app nº” no Histórico']);
+});
+
+test('sem os avisos de carregamento é denunciado', () => {
+  assert.deepEqual(recursosFaltando(html.replace(/id="carregandoApp"/g, 'id="x"')), ['carregamento: aviso inicial #carregandoApp']);
+  assert.deepEqual(recursosFaltando(html.replace(/Carregando solicitações…/g, 'x')), ['carregamento: esqueleto “Carregando solicitações…”']);
+  assert.deepEqual(recursosFaltando(html.replace(/id="bgChip"/g, 'id="x"')), ['carregamento: chip “Atualizando…”']);
+  assert.deepEqual(recursosFaltando(html.replace(/>Tentar de novo</g, '><')), ['carregamento: botões “Tentar de novo”']);
+  assert.deepEqual(recursosFaltando(html.replace(/acaoErroInit/g, 'x')), ['carregamento: só 401 desloga (acaoErroInit)']);
 });

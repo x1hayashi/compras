@@ -297,6 +297,24 @@
     .tb-cards td > div{ flex:1; text-align:right; }
     .tb-cards td.tb-prod > div{ text-align:left; font-weight:400; }
   }
+  /* ── carregamento (tela inicial, lista, histórico, segundo plano) ── */
+  .carregando-app{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; min-height:55vh; padding:24px 16px; text-align:center; font-size:16px; line-height:1.4; box-sizing:border-box; max-width:100%; overflow-wrap:anywhere;}
+  .carregando-app p{margin:0; max-width:420px;}
+  .carregando-app button{min-height:44px; padding:0 20px; font-size:16px;}
+  .spinner{width:40px; height:40px; border:4px solid var(--border, #ddd); border-top-color:var(--accent, #2563eb); border-radius:50%; animation:girar 0.9s linear infinite; flex:0 0 auto; box-sizing:border-box;}
+  .spinner-p{width:18px; height:18px; border-width:3px; display:inline-block; vertical-align:middle;}
+  @keyframes girar{to{transform:rotate(360deg);}}
+  .carregando-inline{display:flex; align-items:center; justify-content:center; gap:10px; margin-top:20px; font-size:15px; color:var(--muted-strong, #555); text-align:center;}
+  .lista-carregando{margin-top:12px;}
+  .lista-carregando > p, .lista-erro > p{text-align:center; font-size:15px; margin:8px 0 12px;}
+  .esqueleto{height:96px; background:#e5e7eb; border:none !important; border-radius:12px; margin-bottom:12px; animation:pulsar 1.4s ease-in-out infinite;}
+  @keyframes pulsar{0%,100%{opacity:1;} 50%{opacity:.45;}}
+  .lista-erro{text-align:center; margin-top:40px;}
+  .lista-erro button{min-height:44px; padding:0 20px; font-size:15px;}
+  .bg-chip{position:fixed; left:12px; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); z-index:90; display:flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:#1a1d23; color:#fff; font-size:13px; opacity:.88; box-shadow:0 2px 8px rgba(0,0,0,.2); pointer-events:none; max-width:calc(100vw - 100px);}
+  .bg-chip-icone{display:inline-block; animation:girar 1.2s linear infinite;}
+  @media (min-width:860px){ .bg-chip{left:20px; bottom:24px;} }
+  @media (prefers-reduced-motion: reduce){ .spinner, .bg-chip-icone, .esqueleto{animation:none !important;} }
 </style>
 </head>
 <body>
@@ -310,6 +328,17 @@
 </header>
 
 <div id="app">
+
+  <!-- CARREGANDO (tela inicial): aparece já no HTML quando há token salvo; some quando filial/login aparece -->
+  <div id="carregandoApp" class="carregando-app hidden" role="status" aria-live="polite">
+    <div id="carregandoSpinner" class="spinner" aria-hidden="true"></div>
+    <p id="carregandoTexto">Carregando…</p>
+    <button type="button" id="btnTentarDeNovoInit" class="btn-ghost hidden" onclick="tentarDeNovoInit()">Tentar de novo</button>
+  </div>
+  <script>
+    window.__inicioCarregamento = Date.now();
+    try{ if (localStorage.getItem('compras_token')) document.getElementById('carregandoApp').classList.remove('hidden'); }catch(e){}
+  </script>
 
   <!-- LOGIN -->
   <div id="loginView" class="card hidden">
@@ -677,6 +706,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="bgChip" class="bg-chip hidden" role="status" aria-live="polite" title=""><span class="bg-chip-icone" aria-hidden="true">⟳</span> Atualizando…</div>
 
 <script>
 // ── CONFIG ────────────────────────────────────────────────
@@ -762,31 +792,145 @@ function logout(){
   location.reload();
 }
 
+// ── CARREGAMENTO INICIAL (aviso, pré-carga, segundo plano, medição) ──
+// Texto do aviso conforme o tempo de espera; erro → mensagem + "Tentar de novo".
+function estadoAvisoCarregamento(msDecorridos, erro){
+  if (erro) return { texto: 'Não consegui falar com o servidor.', tentarDeNovo: true, spinner: false };
+  if (msDecorridos >= 5000) return { texto: 'Ainda carregando… o servidor pode estar acordando (leva até 1 minuto na primeira vez)', tentarDeNovo: false, spinner: true };
+  return { texto: 'Carregando…', tentarDeNovo: false, spinner: true };
+}
+// Só 401 desloga; rede/timeout/servidor acordando/500 → "Tentar de novo" sem apagar o token.
+function acaoErroInit(e){
+  return e && e.status === 401 ? 'deslogar' : 'tentar_de_novo';
+}
+let avisoCarregamento = { erro: false, timer: null };
+function pintarAvisoCarregamento(){
+  const est = estadoAvisoCarregamento(Date.now() - (window.__inicioCarregamento || Date.now()), avisoCarregamento.erro);
+  const txt = document.getElementById('carregandoTexto');
+  if (txt.textContent !== est.texto) txt.textContent = est.texto;
+  document.getElementById('carregandoSpinner').classList.toggle('hidden', !est.spinner);
+  document.getElementById('btnTentarDeNovoInit').classList.toggle('hidden', !est.tentarDeNovo);
+}
+function mostrarCarregandoApp(){
+  avisoCarregamento.erro = false;
+  document.getElementById('carregandoApp').classList.remove('hidden');
+  pintarAvisoCarregamento();
+  if (!avisoCarregamento.timer) avisoCarregamento.timer = setInterval(pintarAvisoCarregamento, 1000);
+}
+function esconderCarregandoApp(){
+  clearInterval(avisoCarregamento.timer); avisoCarregamento.timer = null;
+  document.getElementById('carregandoApp').classList.add('hidden');
+}
+function mostrarErroCarregandoApp(){
+  clearInterval(avisoCarregamento.timer); avisoCarregamento.timer = null;
+  avisoCarregamento.erro = true;
+  document.getElementById('carregandoApp').classList.remove('hidden');
+  pintarAvisoCarregamento();
+}
+function tentarDeNovoInit(){
+  window.__inicioCarregamento = Date.now();
+  init();
+}
+
+// Contador do que carrega em segundo plano (chip "⟳ Atualizando…").
+function criarContadorSegundoPlano(){
+  const ativos = new Map();
+  const total = () => { let t = 0; ativos.forEach(n => { t += n; }); return t; };
+  return {
+    iniciar(rotulo){ ativos.set(rotulo, (ativos.get(rotulo) || 0) + 1); return total(); },
+    fim(rotulo){ const n = (ativos.get(rotulo) || 0) - 1; if (n > 0) ativos.set(rotulo, n); else ativos.delete(rotulo); return total(); },
+    total,
+    rotulos(){ return [...ativos.keys()]; },
+  };
+}
+const segundoPlano = criarContadorSegundoPlano();
+function pintarChipSegundoPlano(){
+  const chip = document.getElementById('bgChip');
+  if (!chip) return;
+  chip.classList.toggle('hidden', segundoPlano.total() === 0);
+  chip.title = segundoPlano.rotulos().length ? 'Atualizando: ' + segundoPlano.rotulos().join(', ') : '';
+}
+function bgIniciar(rotulo){ segundoPlano.iniciar(rotulo); pintarChipSegundoPlano(); }
+function bgFim(rotulo){ segundoPlano.fim(rotulo); pintarChipSegundoPlano(); }
+
+// Medição no navegador (só local: console + window.__perf; nada vai a servidor).
+window.__perf = window.__perf || {};
+function linhaPerf(etapa, ms){ return `[perf] ${etapa}: ${Math.round(ms)}ms`; }
+function perfMarcar(nome){ try{ performance.mark(nome); }catch(e){} }
+function perfMedir(etapa, marcaInicio){
+  try{
+    if (window.__perf[etapa] != null) return; // uma vez por carga da página
+    const fim = 'compras:' + etapa;
+    performance.mark(fim);
+    performance.measure(etapa, marcaInicio, fim);
+    const ents = performance.getEntriesByName(etapa, 'measure');
+    const ms = ents.length ? ents[ents.length - 1].duration : 0;
+    window.__perf[etapa] = Math.round(ms);
+    console.info(linhaPerf(etapa, ms));
+  }catch(e){}
+}
+
+// Pré-carga de /solicitacoes (disparada no init, usada por selecionarFilial).
+// Vale se for do mesmo escopo, não deu erro e tem menos de 1 min (ou ainda está em andamento).
+let preCargaSolicitacoes = null; // { escopo, criadoEm, promessa, erro, pronta }
+const PRE_CARGA_MAX_MS = 60 * 1000;
+function escolherPreCarga(pre, escopoAtual, agora){
+  if (!pre || pre.erro || pre.escopo !== escopoAtual) return null;
+  if (pre.pronta && agora - pre.criadoEm > PRE_CARGA_MAX_MS) return null;
+  return pre.promessa;
+}
+function buscarSolicitacoes(){
+  return api('/solicitacoes' + (escopoMeus() ? '?meus=1' : '?meus=0'));
+}
+function preCarregarSolicitacoes(){
+  const pre = { escopo: escopoMeus() ? 1 : 0, criadoEm: Date.now(), promessa: null, erro: false, pronta: false };
+  bgIniciar('solicitações');
+  pre.promessa = buscarSolicitacoes()
+    .then(r => { pre.pronta = true; return r; })
+    .catch(e => { pre.erro = true; throw e; })
+    .finally(() => bgFim('solicitações'));
+  pre.promessa.catch(() => {}); // erro tratado quando (e se) for usada
+  preCargaSolicitacoes = pre;
+}
+
 async function init(){
   if (!token){
+    esconderCarregandoApp();
     document.getElementById('loginView').classList.remove('hidden');
     const w = document.getElementById('loginWhats');
     if (!w.value) w.value = '+55';
     return;
   }
+  perfMarcar('compras:init');
+  mostrarCarregandoApp();
   try{
     currentUser = await api('/me');
-    document.getElementById('userLabel').innerHTML = currentUser.nome + ' <button onclick="logout()">Sair</button>';
-    if (currentUser.admin){
-      document.getElementById('btnAdminIcon').classList.remove('hidden');
-      document.getElementById('escopoBox').classList.remove('hidden');
-      try{ escopo = localStorage.getItem('compras_escopo') === 'todas' ? 'todas' : 'minhas'; }catch(e){}
-    }
-    aplicarEscopoNaTela();
-    if (currentUser.admin || currentUser.acesso_financeiro) document.getElementById('btnAbrirPagamentos').classList.remove('hidden');
-    await carregarCadastros();
-    document.getElementById('filialScreen').classList.remove('hidden');
   }catch(e){
-    localStorage.removeItem('compras_token'); token = '';
-    document.getElementById('loginView').classList.remove('hidden');
-    const w = document.getElementById('loginWhats');
-    if (!w.value) w.value = '+55';
+    if (acaoErroInit(e) === 'deslogar'){
+      localStorage.removeItem('compras_token'); token = '';
+      esconderCarregandoApp();
+      document.getElementById('loginView').classList.remove('hidden');
+      const w = document.getElementById('loginWhats');
+      if (!w.value) w.value = '+55';
+    } else {
+      mostrarErroCarregandoApp();
+    }
+    return;
   }
+  document.getElementById('userLabel').innerHTML = currentUser.nome + ' <button onclick="logout()">Sair</button>';
+  if (currentUser.admin){
+    document.getElementById('btnAdminIcon').classList.remove('hidden');
+    document.getElementById('escopoBox').classList.remove('hidden');
+    try{ escopo = localStorage.getItem('compras_escopo') === 'todas' ? 'todas' : 'minhas'; }catch(e){}
+  }
+  aplicarEscopoNaTela();
+  if (currentUser.admin || currentUser.acesso_financeiro) document.getElementById('btnAbrirPagamentos').classList.remove('hidden');
+  esconderCarregandoApp();
+  document.getElementById('filialScreen').classList.remove('hidden');
+  perfMedir('init→filial visível', 'compras:init');
+  // em segundo plano e em paralelo: cadastros (filiais → setores; unidades) e as solicitações
+  carregarCadastros();
+  preCarregarSolicitacoes();
 }
 
 async function selecionarFilial(sigla){
@@ -794,8 +938,13 @@ async function selecionarFilial(sigla){
   document.getElementById('filialAtivaLabel').textContent = sigla === 'HGO' ? 'Goiás (HGO)' : 'Bahia (HBA)';
   document.getElementById('filialScreen').classList.add('hidden');
   document.getElementById('listView').classList.remove('hidden');
+  perfMarcar('compras:filial-escolhida');
+  setTab('pendente'); // mostra o esqueleto enquanto as solicitações não chegam
   await carregarSolicitacoes();
-  setTab('pendente');
+  if (solicitacoesEstado === 'pronto'){
+    perfMedir('filial escolhida→lista pronta', 'compras:filial-escolhida');
+    perfMedir('init→lista pronta', 'compras:init');
+  }
 }
 
 function trocarFilial(){
@@ -1054,20 +1203,36 @@ async function login(){
   }
 }
 
-async function carregarCadastros(){
-  try{
-    cadastrosCache.filiais = await api('/gsb/filiais');
+// Cadastros em segundo plano e em paralelo: filiais (→ setores da filial padrão) ‖ unidades.
+let cadastrosPromessa = null;
+function carregarCadastros(){
+  bgIniciar('cadastros');
+  const pFiliais = api('/gsb/filiais').then(async filiais => {
+    cadastrosCache.filiais = filiais || [];
     const selF = document.getElementById('novaFilial');
     selF.innerHTML = cadastrosCache.filiais.map(f=>`<option value="${f.idFilial}" data-sigla="${f.siglaFilial}">${f.nome} (${f.siglaFilial})</option>`).join('');
     await onFilialChange();
-  }catch(e){ /* cadastros são opcionais para exibição */ }
-  try{
-    cadastrosCache.unidades = await api('/gsb/unidades');
+  }).catch(() => { /* cadastros são opcionais para exibição */ });
+  const pUnidades = api('/gsb/unidades').then(unidades => {
+    cadastrosCache.unidades = unidades || [];
     const selU = document.getElementById('itemUnidade');
     selU.innerHTML = cadastrosCache.unidades.map(u=>`<option value="${u.siglaUnidade}">${u.siglaUnidade} — ${u.nomeUnidade}</option>`).join('');
     const opcaoUN = Array.from(selU.options).find(o => o.value === 'UN');
     if (opcaoUN) selU.value = 'UN';
-  }catch(e){ /* segue sem a lista pronta, o select fica vazio */ }
+  }).catch(() => { /* segue sem a lista pronta, o select fica vazio */ });
+  cadastrosPromessa = Promise.all([pFiliais, pUnidades]).finally(() => bgFim('cadastros'));
+  return cadastrosPromessa;
+}
+function cadastrosProntos(){
+  return !!(cadastrosCache.filiais && cadastrosCache.filiais.length && cadastrosCache.unidades && cadastrosCache.unidades.length);
+}
+// Espera os cadastros (com toast discreto); se vieram vazios (servidor acordando), tenta mais uma vez.
+async function garantirCadastros(){
+  if (cadastrosProntos()) return true;
+  showToast('Carregando cadastros…');
+  await (cadastrosPromessa || carregarCadastros());
+  if (!cadastrosProntos()) await carregarCadastros();
+  return cadastrosProntos();
 }
 
 async function onFilialChange(){
@@ -1230,13 +1395,36 @@ function atualizarListaFuncionarios(){
   if (!aindaExiste) filtroFuncionarioAtual = '';
 }
 
+// 'carregando' (esqueleto) → 'pronto'; 'erro' só se nunca carregou (depois disso, erro = toast e mantém a lista).
+let solicitacoesEstado = 'carregando';
 async function carregarSolicitacoes(){
+  const recarga = solicitacoesEstado === 'pronto';
+  if (recarga) bgIniciar('solicitações');
   try{
-    solicitacoes = await api('/solicitacoes' + (escopoMeus() ? '?meus=1' : '?meus=0'));
+    const pre = escolherPreCarga(preCargaSolicitacoes, escopoMeus() ? 1 : 0, Date.now());
+    preCargaSolicitacoes = null; // pré-carga é usada uma vez só
+    solicitacoes = await (pre || buscarSolicitacoes());
+    solicitacoesEstado = 'pronto';
     invalidarCandidatasVinculo();
     atualizarListaFuncionarios();
     render();
-  }catch(e){ showToast(e.message, true); }
+  }catch(e){
+    if (solicitacoesEstado !== 'pronto'){ solicitacoesEstado = 'erro'; render(); }
+    else showToast(e.message, true);
+  }finally{
+    if (recarga) bgFim('solicitações');
+  }
+}
+function recarregarSolicitacoes(){
+  solicitacoesEstado = 'carregando';
+  render();
+  return carregarSolicitacoes();
+}
+function htmlEstadoLista(estado){
+  if (estado === 'erro') return `<div class="lista-erro" role="alert"><p class="muted">Não foi possível carregar as solicitações.</p>
+    <button type="button" class="btn-ghost" onclick="recarregarSolicitacoes()">Tentar de novo</button></div>`;
+  return `<div class="lista-carregando" role="status" aria-live="polite"><p class="muted">Carregando solicitações…</p>
+    <div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div></div>`;
 }
 
 function setGrupoHistorico(grupo){
@@ -2233,7 +2421,7 @@ function renderHistorico(){
   // opções do filtro Destino = destinos dos cards carregados do Histórico desta filial
   atualizarOpcoesFiltroDestino(historicoDados.filter(s => !s.filialSigla || s.filialSigla === currentFilialSigla));
   if (historicoCarregando){
-    lista.innerHTML = '<p class="muted" style="text-align:center; margin-top:20px;">Carregando...</p>';
+    lista.innerHTML = '<div class="carregando-inline" role="status" aria-live="polite"><span class="spinner spinner-p" aria-hidden="true"></span> Carregando histórico… (pode levar alguns segundos)</div>';
     return;
   }
   atualizarContadoresStepper();
@@ -2697,6 +2885,10 @@ function setTab(tab){
 }
 
 function render(){
+  if (solicitacoesEstado !== 'pronto'){
+    document.getElementById('listItems').innerHTML = htmlEstadoLista(solicitacoesEstado);
+    return;
+  }
   // opções do filtro Destino = destinos das solicitações carregadas desta filial (destino_nome)
   atualizarOpcoesFiltroDestino(solicitacoes.filter(s => s.filial_sigla ? s.filial_sigla === currentFilialSigla : (s.filial_nome || '').includes(currentFilialSigla)));
   const statusMap = { pendente:'pendente', lancada:'lançada', cancelada:'cancelada' };
@@ -2854,6 +3046,7 @@ async function garantirCandidatasVinculo(){
   if (c.buscando || (c.porApp && c.filial === currentFilialSigla)) return;
   c.buscando = true;
   const filial = currentFilialSigla;
+  bgIniciar('candidatas de vínculo');
   try{
     const r = await api('/gsb/vinculo-candidatas?filial=' + encodeURIComponent(filial || ''));
     c.buscando = false;
@@ -2861,6 +3054,7 @@ async function garantirCandidatasVinculo(){
     c.filial = filial; c.porApp = r.candidatas || {}; c.descarteDisponivel = r.descarteDisponivel !== false;
     if (currentTab === 'lancada') render();
   }catch(e){ c.buscando = false; }
+  finally{ bgFim('candidatas de vínculo'); }
 }
 function temVinculoGsb(s){
   return !!(String(s && s.numero_solicitacao_gsb != null ? s.numero_solicitacao_gsb : '').trim()
@@ -3029,7 +3223,16 @@ function voltarParaAbaVinculo(v){
 }
 
 // ── NOVA SOLICITAÇÃO ──────────────────────────────────────
-function openNovaSolicitacao(){
+let abrindoNovaSolicitacao = false;
+async function openNovaSolicitacao(){
+  // nunca abrir o formulário com listas vazias: espera os cadastros se ainda não chegaram
+  if (!cadastrosProntos()){
+    if (abrindoNovaSolicitacao) return;
+    abrindoNovaSolicitacao = true;
+    let ok = false;
+    try{ ok = await garantirCadastros(); } finally { abrindoNovaSolicitacao = false; }
+    if (!ok){ showToast('Os cadastros ainda não carregaram. Tente de novo em instantes.', true); return; }
+  }
   itensNovos = [];
   document.getElementById('itensLista').innerHTML = '';
   document.getElementById('novaObs').value = '';

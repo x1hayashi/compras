@@ -78,6 +78,21 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   **“Desfazer vínculo”**. Não-admin nunca vê candidatas nem botões de gravar. Tudo gravado no proxy, nunca em
   localStorage. No Histórico, cards com `vinculoApp` mostram “📱 Pedido do app nº …” (card e detalhe,
   `htmlLinhaVinculoApp`; só exibição). Testado em `tests/vinculo-gsb.test.mjs`.
+- **Carregamento da tela inicial** (testado em `tests/carregamento-inicial.test.mjs`):
+  - Aviso `#carregandoApp` (spinner CSS, `role="status"`, `aria-live="polite"`) já no HTML, mostrado por um
+    `<script>` curto quando há token salvo; some quando `#filialScreen` ou `#loginView` aparece. Após 5 s:
+    “Ainda carregando… o servidor pode estar acordando…” (`estadoAvisoCarregamento`).
+  - `init()`: mostra a filial logo após o `/me`; cadastros (`carregarCadastros`: filiais → setores ‖ unidades) e
+    `/solicitacoes` (`preCarregarSolicitacoes`) em segundo plano. `selecionarFilial()` usa a pré-carga
+    (`escolherPreCarga`: mesmo escopo, sem erro, < 1 min ou em andamento). `openNovaSolicitacao()` espera os
+    cadastros (`garantirCadastros`, toast “Carregando cadastros…”); nunca abre com listas vazias.
+  - **Só 401 desloga** (`acaoErroInit`). Outros erros: “Não consegui falar com o servidor.” + **Tentar de novo**.
+  - Lista: esqueleto (3 `.card.esqueleto`) + “Carregando solicitações…” (`htmlEstadoLista`, `solicitacoesEstado`);
+    erro → “Não foi possível carregar as solicitações.” + **Tentar de novo**. Histórico: spinner +
+    “Carregando histórico… (pode levar alguns segundos)”.
+  - Chip `#bgChip` “⟳ Atualizando…” (canto inferior esquerdo) com `bgIniciar`/`bgFim` (cadastros, pré-carga,
+    candidatas de vínculo, recargas após ações). Animações respeitam `prefers-reduced-motion`.
+  - Medição local: `performance.mark/measure`, `console.info('[perf] …')` e `window.__perf` (nada vai a servidor).
 - **9 etapas de status do Histórico** (`GRUPOS_HISTORICO`, com `data-grupo` e `stepBadge-…`):
   aberto, aprovada_sem_cotacao, em_cotacao, cotacao_aprovada, pedido_aberto,
   pedido_aprovado_aberto, pedido_aguardando_pagamento, pedido_aguardando_cartao,
