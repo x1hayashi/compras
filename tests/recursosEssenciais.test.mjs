@@ -45,6 +45,26 @@ export function recursosFaltando(src){
   if (!/data-card-id\s*=\s*["']\$\{esc\(String\(s\.idSolicitacaoCompra\)\)\}["']/.test(src)) falta.push('alerta de duplicidade: data-card-id no card');
   if (!/onclick\s*=\s*["']abrirDecisaoDuplicidade\([^"']*\)["'][^>]*>Confirmar/.test(src)) falta.push('alerta de duplicidade: botão “Confirmar”');
   if (!/>É duplicidade</.test(src) || !/>São pedidos diferentes</.test(src)) falta.push('alerta de duplicidade: opções do diálogo Confirmar');
+  // duplicidade confirmada: cards juntos na etapa mais adiantada (grupo visual "Duplicidade confirmada")
+  if (!/function\s+aplicarAgrupamentoDuplicidade\s*\(/.test(src)) falta.push('duplicidade confirmada: function aplicarAgrupamentoDuplicidade');
+  else if (conta(src, /\baplicarAgrupamentoDuplicidade\s*\(/) < 2) falta.push('duplicidade confirmada: aplicarAgrupamentoDuplicidade não é usada');
+  if (!/class\s*=\s*["']dup-grupo["'][^`]*Duplicidade confirmada/.test(src)) falta.push('duplicidade confirmada: grupo visual .dup-grupo');
+  // ordenação dos cards (Data / Fornecedor) em Pendentes/Lançadas/Canceladas e no Histórico
+  if (!temId(src, 'ordemCards')) falta.push('ordenação dos cards: seletor #ordemCards');
+  for (const [v, t] of [['data_desc','Data (mais recente primeiro)'], ['data_asc','Data (mais antiga primeiro)'],
+    ['fornecedor_asc','Fornecedor (A–Z)'], ['fornecedor_desc','Fornecedor (Z–A)']]){
+    if (!new RegExp(`<option value="${v}">${esc(t)}<`).test(src)) falta.push(`ordenação dos cards: opção ${t}`);
+  }
+  if (!/['"]compras_ordem_cards['"]/.test(src)) falta.push('ordenação dos cards: chave compras_ordem_cards');
+  if (!/function\s+ordenarCards\s*\(/.test(src)) falta.push('ordenação dos cards: function ordenarCards');
+  if (!/ordenarCards\(filtradas, ordemCardsAtual\)/.test(src)) falta.push('ordenação dos cards: render() não ordena');
+  if (!/ordenarBlocosHistorico\(blocosHistorico\(/.test(src)) falta.push('ordenação dos cards: renderHistorico() não ordena');
+  // filtro Destino (Pendentes/Lançadas/Canceladas e Histórico)
+  if (!temId(src, 'filtroDestino')) falta.push('filtro Destino: seletor #filtroDestino');
+  if (!/['"]compras_filtro_destino['"]/.test(src)) falta.push('filtro Destino: chave compras_filtro_destino');
+  if (!/function\s+cardPassaDestino\s*\(/.test(src)) falta.push('filtro Destino: function cardPassaDestino');
+  if (!/cardPassaDestino\(s, filtroDestinoAtual\)/.test(src)) falta.push('filtro Destino: render() não filtra');
+  if (!/cardPassaDestino\(s, f\.destino\)/.test(src)) falta.push('filtro Destino: Histórico não filtra');
   // 9 etapas do Histórico
   const grupos = gruposDoHistorico(src);
   if (!grupos) falta.push('etapas: const GRUPOS_HISTORICO');
@@ -117,6 +137,24 @@ test('sem os botões “Ver …” / “Confirmar” do alerta de duplicidade é
   assert.deepEqual(semOpcoes, ['alerta de duplicidade: opções do diálogo Confirmar']);
   const semId = recursosFaltando(html.replace(/data-card-id="\$\{esc\(String\(s\.idSolicitacaoCompra\)\)\}"/g, ''));
   assert.ok(semId.includes('alerta de duplicidade: data-card-id no card'));
+});
+
+test('sem o agrupamento “Duplicidade confirmada” é denunciado', () => {
+  const semFuncao = recursosFaltando(html.replace(/aplicarAgrupamentoDuplicidade/g, 'x'));
+  assert.deepEqual(semFuncao, ['duplicidade confirmada: function aplicarAgrupamentoDuplicidade']);
+  const naoUsada = recursosFaltando(html.replace(/return aplicarAgrupamentoDuplicidade\(/, 'return x('));
+  assert.deepEqual(naoUsada, ['duplicidade confirmada: aplicarAgrupamentoDuplicidade não é usada']);
+  const semGrupo = recursosFaltando(html.replace(/class="dup-grupo"/g, 'class="x"'));
+  assert.deepEqual(semGrupo, ['duplicidade confirmada: grupo visual .dup-grupo']);
+});
+
+test('sem o filtro Destino é denunciado', () => {
+  const semSeletor = recursosFaltando(html.replace(/id="filtroDestino"/g, ''));
+  assert.deepEqual(semSeletor, ['filtro Destino: seletor #filtroDestino']);
+  const semFiltro = recursosFaltando(html.replace(/cardPassaDestino/g, 'x'));
+  assert.deepEqual(semFiltro, ['filtro Destino: function cardPassaDestino', 'filtro Destino: render() não filtra', 'filtro Destino: Histórico não filtra']);
+  const semChave = recursosFaltando(html.replace(/'compras_filtro_destino'/g, "'x'"));
+  assert.deepEqual(semChave, ['filtro Destino: chave compras_filtro_destino']);
 });
 
 test('sem a etapa pedido_aguardando_cartao (passo, badge ou chave) é denunciado', () => {

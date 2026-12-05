@@ -35,6 +35,32 @@ Checados por `tests/recursosEssenciais.test.mjs`:
     nunca em localStorage. `aplicarDecisoesDuplicidade` é espelho de
     `compras-proxy/lib/decisoesDuplicidade.js` — mantenha os dois alinhados
     (testado em `tests/duplicidade-acoes.test.mjs`).
+  - **Duplicidade confirmada → cards juntos** (`aplicarAgrupamentoDuplicidade`): pares com decisão
+    “duplicidade” (união A–B, B–C…) aparecem num grupo visual **“Duplicidade confirmada”** (`.dup-grupo`,
+    lado a lado no desktop, empilhados no celular) na etapa **mais adiantada** (ordem de `GRUPOS_HISTORICO`).
+    Na etapa real do card movido fica só o indicativo `.dup-movido` (“… foi movida para junto do Pedido nº X”
+    + “Ver grupo”). Só exibição: usa `grupoExibicao`, **nunca** altera `s.grupo` nem grava etapa
+    (banco/GSB/localStorage). Badges, “Só com ⚠️” e o “Ver” (`planoNavegacaoDup`) seguem `grupoExibicao`.
+    Testado em `tests/duplicidade-agrupamento.test.mjs`.
+- **Ordenar cards por Data ou Fornecedor** — seletor `#ordemCards` (“Ordenar cards”, no `.filtros-grid`,
+  alvo 44px) com Data (mais recente / mais antiga primeiro) e Fornecedor (A–Z / Z–A). Vale para
+  Pendentes/Lançadas/Canceladas (`render()`) e as 9 etapas do Histórico (`renderHistorico()`); a escolha fica
+  no aparelho em `localStorage['compras_ordem_cards']` (inválido → Data, mais recente primeiro).
+  Data = a que o card mostra (`dataPrincipalCard`: `data_solicitacao`; solicitação → `dataSolicitacao`;
+  cotação → `dataCotacao`; pedido → `dataPedido`, com fallbacks). Fornecedor = `fornecedorPedido` ou
+  `fornecedorCotacao`. Sem data/fornecedor vai sempre no fim; desempate pelo id. O grupo “Duplicidade
+  confirmada” é posicionado pelo card mais adiantado (`ordenarBlocosHistorico`). Só exibição.
+  Testado em `tests/ordenacao-cards.test.mjs`.
+- **Filtro Destino** — seletor `#filtroDestino` (“Destino”, `#boxFiltroDestino`, ao lado do “Ordenar cards” no
+  `.filtros-grid`, alvo 44px): “Todos” + destinos distintos dos cards **carregados** da filial (`listarDestinos`, ordem
+  alfabética pt-BR). Fonte: `solicitacoes` (`destino_nome`) em Pendentes/Lançadas/Canceladas; `historicoDados`
+  (`destinosPedido` separado por “,” e `itens[].destino` separado por “;”) nas 9 etapas do Histórico. O card passa
+  se **algum** destino dele for o escolhido (`cardPassaDestino`: apara espaços, ignora maiúsculas); sem destino some
+  quando há destino escolhido. Fica no aparelho em `localStorage['compras_filtro_destino']` ('' / inválido → Todos);
+  valor salvo fora da lista atual continua selecionado. Entra em `passaFiltrosHistorico` (badges, “Só com ⚠️”,
+  grupo “Duplicidade confirmada” e “movido” seguem o filtro) e em `filtrosQueEscondem` / `NOMES_FILTRO_HISTORICO`
+  (o “Ver” desfaz só ele se esconder o alvo; “Voltar” restaura). Não confundir com o Destino da nova solicitação
+  nem com o filtro de Setor de consumo. Testado em `tests/filtro-destino.test.mjs`.
 - **9 etapas de status do Histórico** (`GRUPOS_HISTORICO`, com `data-grupo` e `stepBadge-…`):
   aberto, aprovada_sem_cotacao, em_cotacao, cotacao_aprovada, pedido_aberto,
   pedido_aprovado_aberto, pedido_aguardando_pagamento, pedido_aguardando_cartao,

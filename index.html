@@ -143,6 +143,16 @@
   /* "São pedidos diferentes": registro discreto + Desfazer */
   .dup-registro{display:flex; align-items:center; flex-wrap:wrap; gap:0 6px; margin-top:4px; font-size:12px; color:var(--muted-strong); overflow-wrap:anywhere;}
   .dup-registro button{min-height:44px; padding:0 8px; margin:-10px 0; background:none; color:var(--accent); font-size:12px; font-weight:600; text-decoration:underline;}
+  /* "Duplicidade confirmada": cards do par juntos na etapa mais adiantada (só exibição) */
+  .dup-grupo{margin:0 0 12px; padding:10px; background:#fff7f7; border:1px solid #fecaca; border-left:4px solid var(--cancelada); border-radius:12px;}
+  .dup-grupo-titulo{display:flex; align-items:baseline; flex-wrap:wrap; gap:0 6px; margin:0 2px 8px; font-size:13px; font-weight:700; color:var(--cancelada);}
+  .dup-grupo-qtd{font-weight:500; color:var(--muted-strong);}
+  .dup-grupo .card{margin-bottom:10px;}
+  .dup-grupo .card:last-child{margin-bottom:0;}
+  /* indicativo "movido" na etapa original do card menos adiantado */
+  .dup-movido{display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:0 0 12px; padding:6px 8px 6px 12px; border:1px dashed #fecaca; border-radius:12px; background:var(--card); font-size:13px; color:var(--muted-strong); overflow-wrap:anywhere;}
+  .dup-movido-texto{flex:1 1 200px; min-width:0;}
+  .dup-movido .dup-acao{flex:0 0 auto;}
   /* card alvo do "Ver": destaque por ~3s */
   .card.dup-destaque{outline:3px solid var(--accent); outline-offset:2px; box-shadow:0 0 0 7px rgba(37,99,235,.22); transition:box-shadow .3s, outline-color .3s;}
   .card[data-card-id]:focus{outline:3px solid var(--focus); outline-offset:2px;}
@@ -173,6 +183,8 @@
   .segmento button.ativo{background:var(--accent); color:#fff;}
   /* toggle "Só com ⚠️" no .filtros-grid: mesma altura dos inputs, ativo = estilo do .segmento */
   .filtro-toggle{width:100%; min-height:44px; padding:11px 12px; background:#fff; color:var(--muted-strong); border:1px solid var(--border); font-size:15px; font-weight:600; text-align:left;}
+  .select-ordem{min-height:44px;}
+  .select-destino{min-height:44px;}
   .filtro-toggle[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff;}
   .periodo-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;}
   .periodo-acoes{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
@@ -228,8 +240,12 @@
       display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:12px; align-items:start;
     }
     #listItems .card, #historicoLista .card{margin-bottom:0;}
+    /* grupo "Duplicidade confirmada" ocupa a linha inteira e põe os cards lado a lado */
+    #historicoLista .dup-grupo{grid-column:1 / -1; margin-bottom:0;}
+    #historicoLista .dup-grupo-cards{display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:12px; align-items:start;}
+    #historicoLista .dup-movido{margin-bottom:0;}
 
-    /* filtros (solicitante / setor / produto / fornecedor / número / só com ⚠️): até 6 lado a lado; os
+    /* filtros (solicitante / setor / produto / fornecedor / número / ordenar / destino / só com ⚠️): lado a lado; os
        visíveis variam (escopo "Minhas" esconde o solicitante, setor e ⚠️ só no Histórico), então
        auto-fit faz os que sobram ocuparem a linha toda */
     #listView > .filtros-grid{max-width:none; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));}
@@ -407,6 +423,21 @@
         <label for="filtroNumero" style="margin:0 0 4px;">Nº solic./cotação/pedido</label>
         <input id="filtroNumero" placeholder="Número" inputmode="numeric" oninput="onFiltroNumeroChange()" style="padding-right:36px;">
         <button id="btnLimparNumero" onclick="limparFiltroNumero()" class="hidden btn-limpar" title="Limpar número" aria-label="Limpar número">✕</button>
+      </div>
+      <div id="boxOrdemCards">
+        <label for="ordemCards" style="margin:0 0 4px;">Ordenar cards</label>
+        <select id="ordemCards" class="select-ordem" onchange="onOrdemCardsChange()">
+          <option value="data_desc">Data (mais recente primeiro)</option>
+          <option value="data_asc">Data (mais antiga primeiro)</option>
+          <option value="fornecedor_asc">Fornecedor (A–Z)</option>
+          <option value="fornecedor_desc">Fornecedor (Z–A)</option>
+        </select>
+      </div>
+      <div id="boxFiltroDestino">
+        <label for="filtroDestino" style="margin:0 0 4px;">Destino</label>
+        <select id="filtroDestino" class="select-destino" onchange="onFiltroDestinoChange()">
+          <option value="">Todos</option>
+        </select>
       </div>
       <div id="boxFiltroSoAlerta" class="hidden">
         <label id="lblFiltroSoAlerta" style="margin:0 0 4px;">Possível duplicidade</label>
@@ -664,6 +695,12 @@ async function setEscopo(novo){
   if (currentTab === 'historico') carregarHistorico();
 }
 let currentGrupoHistorico = 'aberto';
+// Ordenação dos cards (Pendentes/Lançadas/Canceladas e as 9 etapas do Histórico); fica no aparelho.
+const CHAVE_ORDEM_CARDS = 'compras_ordem_cards';
+let ordemCardsAtual = 'data_desc'; // restaurada do aparelho em restaurarOrdemCards()
+// Filtro Destino (Pendentes/Lançadas/Canceladas e as 9 etapas do Histórico); fica no aparelho. '' = Todos.
+const CHAVE_FILTRO_DESTINO = 'compras_filtro_destino';
+let filtroDestinoAtual = ''; // restaurado do aparelho em restaurarFiltroDestino()
 
 function showToast(msg, isError=false){
   const t = document.getElementById('toast');
@@ -1314,7 +1351,8 @@ function passaFiltrosHistorico(s, f){
     (!f.produto || (s.itens || []).some(it => (it.produto || '').toLowerCase().includes(f.produto))) &&
     (!f.fornecedor || solicitacaoTemFornecedor(s, f.fornecedor)) &&
     (!f.numero || solicitacaoTemNumero(s, f.numero)) &&
-    solicitacaoNoSetor(s, f.setor);
+    solicitacaoNoSetor(s, f.setor) &&
+    (!f.destino || cardPassaDestino(s, f.destino));
 }
 function cardTemAlertaDuplicata(s){
   return !!mensagemDuplicata(s);
@@ -1327,10 +1365,12 @@ function contagensHistorico(dados, f, grupos){
   let comAlerta = 0;
   dados.forEach(s => {
     if (!passaFiltrosHistorico(s, f)) return;
+    // etapa onde o card completo aparece (grupoExibicao, do agrupamento de duplicidade) ou a real
+    const etapa = s.grupoExibicao || s.grupo;
     const alerta = cardTemAlertaDuplicata(s);
-    if (alerta && porGrupo[s.grupo] != null) comAlerta++;
+    if (alerta && porGrupo[etapa] != null) comAlerta++;
     if (f.soAlerta && !alerta) return;
-    if (porGrupo[s.grupo] != null) porGrupo[s.grupo]++;
+    if (porGrupo[etapa] != null) porGrupo[etapa]++;
   });
   return { porGrupo, comAlerta };
 }
@@ -1342,12 +1382,13 @@ function filtrosHistoricoAtuais(){
     fornecedor: filtroFornecedorAtual,
     numero: filtroNumeroAtual,
     setor: filtroSetorConsumoAtual,
+    destino: filtroDestinoAtual,
     soAlerta: filtroSoAlertaAtual,
   };
 }
 
 function atualizarContadoresStepper(){
-  const { porGrupo: contagens, comAlerta } = contagensHistorico(historicoDados, filtrosHistoricoAtuais(), GRUPOS_HISTORICO);
+  const { porGrupo: contagens, comAlerta } = contagensHistorico(historicoExibicao(), filtrosHistoricoAtuais(), GRUPOS_HISTORICO);
   GRUPOS_HISTORICO.forEach(g => {
     const el = document.getElementById('stepBadge-' + g);
     if (!el) return;
@@ -1504,25 +1545,309 @@ function acharCardHistorico(dados, id){
   if (id == null || id === '') return null;
   return (dados || []).find(s => s && String(s.idSolicitacaoCompra) === String(id)) || null;
 }
-const NOMES_FILTRO_HISTORICO = { funcionario:'Solicitante', produto:'Produto', fornecedor:'Fornecedor', numero:'Nº solic./cotação/pedido', setor:'Setor de consumo', soAlerta:'Só com ⚠️' };
+const NOMES_FILTRO_HISTORICO = { funcionario:'Solicitante', produto:'Produto', fornecedor:'Fornecedor', numero:'Nº solic./cotação/pedido', setor:'Setor de consumo', destino:'Destino', soAlerta:'Só com ⚠️' };
 // Quais filtros (chaves de filtrosHistoricoAtuais) escondem o card s. Mesma regra de passaFiltrosHistorico.
 function filtrosQueEscondem(s, f){
   const bloqueiam = [];
-  const vazio = { filialSigla: f.filialSigla, funcionario:'', produto:'', fornecedor:'', numero:'', setor:'', soAlerta:false };
-  ['funcionario','produto','fornecedor','numero','setor'].forEach(k => {
+  const vazio = { filialSigla: f.filialSigla, funcionario:'', produto:'', fornecedor:'', numero:'', setor:'', destino:'', soAlerta:false };
+  ['funcionario','produto','fornecedor','numero','setor','destino'].forEach(k => {
     if (f[k] && !passaFiltrosHistorico(s, { ...vazio, [k]: f[k] })) bloqueiam.push(k);
   });
   if (f.soAlerta && !cardTemAlertaDuplicata(s)) bloqueiam.push('soAlerta');
   return bloqueiam;
+}
+// ---- Duplicidade confirmada: cards juntos na etapa mais adiantada (só exibição) ----
+// Não altera s.grupo (etapa real) e não grava nada (banco, GSB, localStorage): devolve cópias com
+// grupoExibicao (etapa onde o card completo aparece) e, nos cards agrupados, grupoDuplicidade.
+const NOMES_ETAPA_HISTORICO = { aberto:'Aprovar solicitação', aprovada_sem_cotacao:'Fazer cotação', em_cotacao:'Em cotação',
+  cotacao_aprovada:'Fazer pedido', pedido_aberto:'Aprovar pedido', pedido_aprovado_aberto:'Aguardando entrega',
+  pedido_aguardando_pagamento:'Aguardando pagamento (boleto/outros)', pedido_aguardando_cartao:'Aguardando cartão de crédito',
+  pedido_aprovado_concluido:'Concluído' };
+// Posição da etapa no fluxo (ordem de GRUPOS_HISTORICO); -1 = desconhecida (menos adiantada que todas).
+function indiceEtapa(grupo, grupos){
+  return Array.isArray(grupos) ? grupos.indexOf(grupo) : -1;
+}
+// Etapa mais adiantada (maior índice) entre os cards; null se nenhum tem etapa conhecida.
+function etapaMaisAdiantada(cards, grupos){
+  let melhor = null, iMelhor = -1;
+  (cards || []).forEach(c => {
+    const i = indiceEtapa(c && c.grupo, grupos);
+    if (i > iMelhor){ iMelhor = i; melhor = c.grupo; }
+  });
+  return melhor;
+}
+// Conjuntos de ids (texto, na ordem da lista) ligados por pares confirmados como duplicidade
+// (A–B e B–C → [A, B, C]). Só ligam pares com `confirmado` cujos dois cards estão na lista;
+// "São pedidos diferentes" e alerta ainda não confirmado não ligam. Só conjuntos com 2+ cards.
+function componentesDuplicidadeConfirmada(cards){
+  const lista = (cards || []).filter(c => c && c.idSolicitacaoCompra != null && c.idSolicitacaoCompra !== '');
+  const ordem = new Map();
+  lista.forEach((c, i) => { const k = String(c.idSolicitacaoCompra); if (!ordem.has(k)) ordem.set(k, i); });
+  const pai = new Map([...ordem.keys()].map(k => [k, k]));
+  const raiz = k => { while (pai.get(k) !== k) k = pai.get(k); return k; };
+  lista.forEach(c => {
+    const a = String(c.idSolicitacaoCompra);
+    paresDuplicata(c).forEach(p => {
+      const b = String(p.idPar);
+      if (!p.confirmado || a === b || !pai.has(b)) return;
+      const ra = raiz(a), rb = raiz(b);
+      if (ra === rb) return;
+      if (ordem.get(ra) < ordem.get(rb)) pai.set(rb, ra); else pai.set(ra, rb);
+    });
+  });
+  const comps = new Map();
+  [...ordem.keys()].forEach(k => { const r = raiz(k); if (!comps.has(r)) comps.set(r, []); comps.get(r).push(k); });
+  return [...comps.values()].filter(ids => ids.length > 1);
+}
+// Nova lista (não muta a entrada): cada card ganha grupoExibicao. Nos agrupados por duplicidade
+// confirmada: grupoExibicao = etapa mais adiantada do conjunto (empate: a própria; ninguém com etapa
+// conhecida: não move), grupoDuplicidade = { chave, ids, etapa, idPrincipal, rotuloPrincipal } e
+// movidoDuplicidade = true se a etapa de exibição não é a real (s.grupo).
+function aplicarAgrupamentoDuplicidade(cards, grupos){
+  const lista = Array.isArray(cards) ? cards : [];
+  const compDe = new Map();
+  componentesDuplicidadeConfirmada(lista).forEach(ids => ids.forEach(id => compDe.set(id, ids)));
+  const dadosGrupo = new Map();
+  return lista.map(c => {
+    if (!c) return c;
+    const ids = compDe.get(String(c.idSolicitacaoCompra));
+    if (!ids) return { ...c, grupoExibicao: c.grupo };
+    let g = dadosGrupo.get(ids[0]);
+    if (!g){
+      const membros = ids.map(id => acharCardHistorico(lista, id));
+      const etapa = etapaMaisAdiantada(membros, grupos);
+      const principal = (etapa != null && membros.find(m => m.grupo === etapa)) || membros[0];
+      const idPrincipal = String(principal.idSolicitacaoCompra);
+      // rótulo como os pares chamam o principal ("Pedido nº 9"); senão o título pela etapa real
+      let rotulo = '';
+      membros.forEach(m => paresDuplicata(m).forEach(p => {
+        if (!rotulo && String(p.idPar) === idPrincipal && p.rotuloPar) rotulo = String(p.rotuloPar).trim();
+      }));
+      g = { chave: ids[0], ids, etapa, idPrincipal, rotuloPrincipal: rotulo || tituloPorGrupo(principal) };
+      dadosGrupo.set(ids[0], g);
+    }
+    const grupoExibicao = g.etapa == null ? c.grupo : g.etapa;
+    return { ...c, grupoExibicao, grupoDuplicidade: { ...g, ids: g.ids.slice() }, movidoDuplicidade: grupoExibicao !== c.grupo };
+  });
+}
+// Blocos da etapa, na ordem da lista: { card } solto ou { grupo, cards } (o mais adiantado primeiro).
+function blocosHistorico(cards, grupos){
+  const blocos = [], porChave = new Map();
+  (cards || []).forEach(s => {
+    const g = s && s.grupoDuplicidade;
+    if (!g){ blocos.push({ card: s }); return; }
+    let b = porChave.get(g.chave);
+    if (!b){ b = { grupo: g, cards: [] }; porChave.set(g.chave, b); blocos.push(b); }
+    b.cards.push(s);
+  });
+  porChave.forEach(b => {
+    const pos = new Map(b.cards.map((s, i) => [s, i]));
+    b.cards.sort((x, y) => (indiceEtapa(y.grupo, grupos) - indiceEtapa(x.grupo, grupos)) || (pos.get(x) - pos.get(y)));
+  });
+  return blocos;
+}
+// "Solicitação Nº 5 foi movida para junto do Pedido nº 9 (etapa “Concluído”)."
+function textoMovidoDup(s, nomesEtapa){
+  const g = s && s.grupoDuplicidade;
+  if (!g) return '';
+  const titulo = tituloPorGrupo(s);
+  const movido = /^Pedido\b/.test(titulo) ? 'movido' : 'movida';
+  const rot = String(g.rotuloPrincipal || '');
+  const junto = /^Pedido\b/.test(rot) ? 'junto do' : 'junto da';
+  const nome = (nomesEtapa && nomesEtapa[s.grupoExibicao]) || s.grupoExibicao || '';
+  return `${titulo} foi ${movido} para ${junto} ${rot}${nome ? ` (etapa “${nome}”)` : ''}.`;
+}
+// ---- Ordenação dos cards: Data (recente/antiga) ou Fornecedor (A–Z/Z–A) — só exibição ----
+const ORDENS_CARDS = ['data_desc','data_asc','fornecedor_asc','fornecedor_desc'];
+// Valor salvo inválido/ausente → 'data_desc' (Data, mais recente primeiro).
+function normalizarOrdemCards(v){
+  return ORDENS_CARDS.includes(v) ? v : 'data_desc';
+}
+function lerOrdemCardsSalva(storage){
+  let v = null;
+  try{ v = storage && storage.getItem(CHAVE_ORDEM_CARDS); }catch(e){ v = null; }
+  return normalizarOrdemCards(v);
+}
+// Data que o card mostra: Pendentes/Lançadas/Canceladas → data_solicitacao; Histórico pela etapa
+// real (s.grupo): solicitação → dataSolicitacao; cotação → dataCotacao || dataSolicitacao;
+// pedido → dataPedido || dataCotacao || dataSolicitacao. Sem data → null.
+function dataPrincipalCard(s){
+  if (!s) return null;
+  const v = x => (x == null || String(x).trim() === '') ? null : x;
+  const g = s.grupo;
+  if (g === 'aberto' || g === 'aprovada_sem_cotacao') return v(s.dataSolicitacao);
+  if (g === 'em_cotacao' || g === 'cotacao_aprovada') return v(s.dataCotacao) || v(s.dataSolicitacao);
+  if (g) return v(s.dataPedido) || v(s.dataCotacao) || v(s.dataSolicitacao);
+  return v(s.data_solicitacao) || v(s.dataSolicitacao);
+}
+// Data em ms (para comparar); "YYYY-MM-DD", "DD/MM/YYYY" ou ISO; inválida → null.
+function tempoDataCard(d){
+  if (d == null || d === '') return null;
+  const t = String(d).trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1]);
+  const ms = Date.parse(t);
+  return Number.isFinite(ms) ? ms : null;
+}
+// Fornecedor que o card mostraria (pedido, senão cotação); sem fornecedor → ''.
+function fornecedorPrincipalCard(s){
+  if (!s) return '';
+  const f = [s.fornecedorPedido, s.fornecedorCotacao].map(x => x == null ? '' : String(x).trim()).find(Boolean);
+  return f || '';
+}
+function idOrdemCard(s){
+  const id = s && (s.idSolicitacaoCompra != null ? s.idSolicitacaoCompra : s.id);
+  return id == null ? '' : String(id);
+}
+// Comparador: sem valor (data/fornecedor) sempre no fim, nos dois sentidos; desempate estável pelo id.
+function compararCardsOrdem(a, b, ordem){
+  const o = normalizarOrdemCards(ordem);
+  let r = 0;
+  if (o === 'data_desc' || o === 'data_asc'){
+    const ta = tempoDataCard(dataPrincipalCard(a)), tb = tempoDataCard(dataPrincipalCard(b));
+    if (ta == null || tb == null) r = (ta == null ? 1 : 0) - (tb == null ? 1 : 0);
+    else r = o === 'data_desc' ? tb - ta : ta - tb;
+  } else {
+    const fa = fornecedorPrincipalCard(a), fb = fornecedorPrincipalCard(b);
+    if (!fa || !fb) r = (fa ? 0 : 1) - (fb ? 0 : 1);
+    else {
+      r = fa.localeCompare(fb, 'pt-BR', { sensitivity:'base' });
+      if (o === 'fornecedor_desc') r = -r;
+    }
+  }
+  if (r) return r;
+  return idOrdemCard(a).localeCompare(idOrdemCard(b), 'pt-BR', { numeric:true });
+}
+// Nova lista ordenada (não muta a entrada).
+function ordenarCards(cards, ordem){
+  return (cards || []).slice().sort((a, b) => compararCardsOrdem(a, b, ordem));
+}
+// Ordena os blocos de blocosHistorico: card solto pela própria chave; grupo "Duplicidade confirmada"
+// pela chave do card MAIS ADIANTADO do grupo (grupo.idPrincipal, procurado em `todos`; senão o 1º do bloco).
+function ordenarBlocosHistorico(blocos, ordem, todos){
+  const rep = b => {
+    if (!b.grupo) return b.card;
+    const id = String(b.grupo.idPrincipal);
+    return (todos || []).find(c => c && String(c.idSolicitacaoCompra) === id) || b.cards[0];
+  };
+  return (blocos || []).map(b => ({ b, r: rep(b) }))
+    .sort((x, y) => compararCardsOrdem(x.r, y.r, ordem)).map(x => x.b);
+}
+function onOrdemCardsChange(){
+  ordemCardsAtual = normalizarOrdemCards(document.getElementById('ordemCards').value);
+  try{ localStorage.setItem(CHAVE_ORDEM_CARDS, ordemCardsAtual); }catch(e){}
+  if (currentTab === 'historico') renderHistorico();
+  else if (currentTab !== 'admin') render();
+}
+// Ao abrir o app: valor salvo (inválido → Data, mais recente primeiro) no estado e no seletor.
+function restaurarOrdemCards(){
+  try{ ordemCardsAtual = lerOrdemCardsSalva(localStorage); }catch(e){ ordemCardsAtual = 'data_desc'; }
+  const sel = document.getElementById('ordemCards');
+  if (sel) sel.value = ordemCardsAtual;
+}
+restaurarOrdemCards();
+// ---- Filtro Destino ----
+// Destino do card: destino_nome (Pendentes/Lançadas/Canceladas); no Histórico, destinosPedido
+// ("A, B", vindo do proxy) e itens[].destino ("A; B"). Sem repetir (comparação por chaveDestino).
+function textoDestino(t){
+  return t == null ? '' : String(t).replace(/\s+/g, ' ').trim();
+}
+// Chave estável: espaços aparados/colapsados, sem diferença de maiúscula/minúscula.
+function chaveDestino(t){
+  return textoDestino(t).toLocaleLowerCase('pt-BR');
+}
+function destinosDoCard(s){
+  if (!s) return [];
+  const brutos = [s.destino_nome];
+  String(s.destinosPedido == null ? '' : s.destinosPedido).split(',').forEach(d => brutos.push(d));
+  (Array.isArray(s.itens) ? s.itens : []).forEach(it => {
+    if (it && it.destino != null) String(it.destino).split(';').forEach(d => brutos.push(d));
+  });
+  const vistos = new Set(), saida = [];
+  brutos.forEach(b => {
+    const t = textoDestino(b), k = chaveDestino(t);
+    if (k && !vistos.has(k)){ vistos.add(k); saida.push(t); }
+  });
+  return saida;
+}
+// Destinos distintos dos cards carregados, em ordem alfabética pt-BR (1ª grafia encontrada).
+function listarDestinos(cards){
+  const porChave = new Map();
+  (cards || []).forEach(c => destinosDoCard(c).forEach(d => { const k = chaveDestino(d); if (!porChave.has(k)) porChave.set(k, d); }));
+  return Array.from(porChave.values()).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity:'base' }) || a.localeCompare(b, 'pt-BR'));
+}
+// Destino vazio = Todos. Senão o card passa se ALGUM destino dele for o escolhido; sem destino não passa.
+function cardPassaDestino(s, destino){
+  const k = chaveDestino(destino);
+  if (!k) return true;
+  return destinosDoCard(s).some(d => chaveDestino(d) === k);
+}
+// Valor do filtro: texto (aparado) ou '' (Todos) para inválido/ausente.
+function normalizarFiltroDestino(v){
+  return typeof v === 'string' ? textoDestino(v) : '';
+}
+function lerFiltroDestinoSalvo(storage){
+  try{ return normalizarFiltroDestino(storage ? storage.getItem(CHAVE_FILTRO_DESTINO) : ''); }catch(e){ return ''; }
+}
+// Opções do seletor (sem o "Todos") e o valor a selecionar. Se o escolhido não está na lista atual,
+// entra como opção extra para não perder o filtro ao trocar de aba; se está com outra grafia, usa a da lista.
+function opcoesFiltroDestino(destinos, atual){
+  const lista = (destinos || []).slice();
+  const v = normalizarFiltroDestino(atual);
+  if (!v) return { opcoes: lista, valor: '' };
+  const igual = lista.find(d => chaveDestino(d) === chaveDestino(v));
+  if (igual) return { opcoes: lista, valor: igual };
+  lista.push(v);
+  lista.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity:'base' }) || a.localeCompare(b, 'pt-BR'));
+  return { opcoes: lista, valor: v };
+}
+function atualizarOpcoesFiltroDestino(cards){
+  const sel = document.getElementById('filtroDestino');
+  if (!sel) return;
+  const { opcoes, valor } = opcoesFiltroDestino(listarDestinos(cards), filtroDestinoAtual);
+  const html = '<option value="">Todos</option>' + opcoes.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  if (sel.dataset.opcoes !== html){ sel.innerHTML = html; sel.dataset.opcoes = html; }
+  sel.value = valor;
+  filtroDestinoAtual = valor;
+}
+// Põe o valor no estado, no seletor (criando a opção se faltar) e no aparelho; não renderiza.
+function definirFiltroDestino(v){
+  filtroDestinoAtual = normalizarFiltroDestino(v);
+  try{ localStorage.setItem(CHAVE_FILTRO_DESTINO, filtroDestinoAtual); }catch(e){}
+  const sel = document.getElementById('filtroDestino');
+  if (!sel) return;
+  if (filtroDestinoAtual && !Array.from(sel.options).some(o => o.value === filtroDestinoAtual)){
+    const o = document.createElement('option'); o.value = o.textContent = filtroDestinoAtual; sel.appendChild(o);
+    delete sel.dataset.opcoes;
+  }
+  sel.value = filtroDestinoAtual;
+}
+function onFiltroDestinoChange(){
+  definirFiltroDestino(document.getElementById('filtroDestino').value);
+  if (currentTab === 'historico') renderHistorico();
+  else if (currentTab !== 'admin') render();
+}
+// Ao abrir o app: valor salvo (inválido/ausente → Todos).
+function restaurarFiltroDestino(){
+  definirFiltroDestino(lerFiltroDestinoSalvo((() => { try{ return localStorage; }catch(e){ return null; } })()));
+}
+restaurarFiltroDestino();
+// Dados do Histórico como exibidos: decisões já aplicadas em historicoDados + agrupamento.
+function historicoExibicao(){
+  return aplicarAgrupamentoDuplicidade(historicoDados, GRUPOS_HISTORICO);
 }
 // Plano para ir até o par: { ok, alvo, grupo, trocarEtapa, limpar:[chaves], nomesLimpos:[...] } ou { ok:false, mensagem }.
 function planoNavegacaoDup(dados, idAlvo, f, grupoAtual, grupos){
   const alvo = acharCardHistorico(dados, idAlvo);
   if (!alvo) return { ok:false, mensagem:'Esse card não está na lista carregada do Histórico (pode estar fora do período ou do escopo atual).' };
   if (alvo.filialSigla && f.filialSigla && alvo.filialSigla !== f.filialSigla) return { ok:false, mensagem:`Esse card é da filial ${alvo.filialSigla}; troque de filial para vê-lo.` };
-  if (grupos && !grupos.includes(alvo.grupo)) return { ok:false, mensagem:'Esse card não está em nenhuma etapa do Histórico.' };
+  // etapa de exibição: com duplicidade confirmada o card aparece na etapa mais adiantada do grupo
+  const etapa = alvo.grupoExibicao || alvo.grupo;
+  if (grupos && !grupos.includes(etapa)) return { ok:false, mensagem:'Esse card não está em nenhuma etapa do Histórico.' };
   const limpar = filtrosQueEscondem(alvo, f);
-  return { ok:true, alvo, grupo: alvo.grupo, trocarEtapa: alvo.grupo !== grupoAtual, limpar, nomesLimpos: limpar.map(k => NOMES_FILTRO_HISTORICO[k] || k) };
+  return { ok:true, alvo, grupo: etapa, trocarEtapa: etapa !== grupoAtual, limpar, nomesLimpos: limpar.map(k => NOMES_FILTRO_HISTORICO[k] || k) };
 }
 function avisoFiltrosDesfeitos(nomes){
   if (!nomes || !nomes.length) return '';
@@ -1634,7 +1959,7 @@ let dupDestaqueTimer = null;
 function capturarFiltrosHistorico(){
   return { funcionario: filtroFuncionarioAtual, produto: document.getElementById('filtroProduto').value,
     fornecedor: document.getElementById('filtroFornecedor').value, numero: filtroNumeroAtual,
-    setor: filtroSetorConsumoAtual, soAlerta: filtroSoAlertaAtual };
+    setor: filtroSetorConsumoAtual, destino: filtroDestinoAtual, soAlerta: filtroSoAlertaAtual };
 }
 // Põe os filtros do Histórico (variáveis + controles) sem renderizar.
 function definirFiltrosHistorico(v){
@@ -1648,6 +1973,7 @@ function definirFiltrosHistorico(v){
   const nu = document.getElementById('filtroNumero'); nu.value = v.numero || ''; filtroNumeroAtual = nu.value;
   document.getElementById('btnLimparNumero').classList.toggle('hidden', !filtroNumeroAtual);
   const se = document.getElementById('filtroSetorConsumo'); se.value = v.setor || ''; filtroSetorConsumoAtual = se.value;
+  definirFiltroDestino(v.destino || '');
   filtroSoAlertaAtual = !!v.soAlerta;
   document.getElementById('filtroSoAlerta').setAttribute('aria-pressed', String(filtroSoAlertaAtual));
 }
@@ -1679,7 +2005,7 @@ function esconderBarraVoltar(){
 function verParDuplicata(idOrigem, idAlvo){
   fecharAlertaDuplicata();
   if (currentTab !== 'historico'){ showToast('Abra a aba Histórico para ver o card do par.', true); return; }
-  const plano = planoNavegacaoDup(historicoDados, idAlvo, filtrosHistoricoAtuais(), currentGrupoHistorico, GRUPOS_HISTORICO);
+  const plano = planoNavegacaoDup(historicoExibicao(), idAlvo, filtrosHistoricoAtuais(), currentGrupoHistorico, GRUPOS_HISTORICO);
   if (!plano.ok){ showToast(plano.mensagem, true); return; }
   document.getElementById('overlayHistDetalhe').classList.remove('open');
   dupVoltar = { grupo: currentGrupoHistorico, filtros: capturarFiltrosHistorico(), idOrigem: String(idOrigem), scrollY: window.scrollY };
@@ -1803,24 +2129,27 @@ function htmlRegistroDiferentes(s){
 
 function renderHistorico(){
   const lista = document.getElementById('historicoLista');
+  // opções do filtro Destino = destinos dos cards carregados do Histórico desta filial
+  atualizarOpcoesFiltroDestino(historicoDados.filter(s => !s.filialSigla || s.filialSigla === currentFilialSigla));
   if (historicoCarregando){
     lista.innerHTML = '<p class="muted" style="text-align:center; margin-top:20px;">Carregando...</p>';
     return;
   }
   atualizarContadoresStepper();
   const f = filtrosHistoricoAtuais();
-  const filtrados = historicoDados.filter(s =>
-    s.grupo === currentGrupoHistorico &&
-    passaFiltrosHistorico(s, f) &&
-    (!f.soAlerta || cardTemAlertaDuplicata(s))
-  );
+  // agrupamento de duplicidade confirmada (só exibição): o card aparece em grupoExibicao
+  const dadosExib = historicoExibicao();
+  const passa = s => passaFiltrosHistorico(s, f) && (!f.soAlerta || cardTemAlertaDuplicata(s));
+  const filtrados = dadosExib.filter(s => (s.grupoExibicao || s.grupo) === currentGrupoHistorico && passa(s));
+  // indicativo discreto na etapa real dos cards movidos para junto do mais adiantado
+  const movidos = dadosExib.filter(s => s.movidoDuplicidade && s.grupo === currentGrupoHistorico && passa(s));
   fecharAlertaDuplicata();
-  if (!filtrados.length){
+  if (!filtrados.length && !movidos.length){
     const msgVazia = f.soAlerta ? 'Nenhum card com alerta nesse grupo.' : 'Nenhuma solicitação nesse grupo.';
     lista.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">${msgVazia}</p>`;
     return;
   }
-  lista.innerHTML = filtrados.map(s=>{
+  const htmlCard = s => {
     const corClass = s.cor === 'verde' ? 'card-verde' : (s.cor === 'vermelho' ? 'card-vermelho' : 'card-amarelo');
 
     const linhaSolic = linhaSolicitacao(s);
@@ -1883,7 +2212,22 @@ function renderHistorico(){
         </div>
         ${barraEntrega}
       </div>`;
-  }).join('');
+  };
+  const htmlGrupo = b => `
+      <section class="dup-grupo" role="group" aria-label="Duplicidade confirmada: ${b.cards.length} ${b.cards.length === 1 ? 'card' : 'cards'}" data-dup-grupo="${esc(String(b.grupo.chave))}">
+        <div class="dup-grupo-titulo">⚠️ Duplicidade confirmada<span class="dup-grupo-qtd">· ${b.cards.length} ${b.cards.length === 1 ? 'card' : 'cards'}</span></div>
+        <div class="dup-grupo-cards">${b.cards.map(htmlCard).join('')}</div>
+      </section>`;
+  const htmlMovido = s => `
+      <div class="dup-movido" data-movido-id="${esc(String(s.idSolicitacaoCompra))}">
+        <span class="dup-movido-texto">↪ ${esc(textoMovidoDup(s, NOMES_ETAPA_HISTORICO))}</span>
+        <button type="button" class="dup-acao" data-origem="${esc(String(s.idSolicitacaoCompra))}" data-alvo="${esc(String(s.idSolicitacaoCompra))}" onclick="verParDuplicata(this.dataset.origem, this.dataset.alvo)">Ver grupo</button>
+      </div>`;
+  // ordenação escolhida (Data/Fornecedor): dentro do grupo, mais adiantado primeiro e depois a mesma
+  // ordem; o grupo inteiro é posicionado pelo card mais adiantado
+  const blocos = ordenarBlocosHistorico(blocosHistorico(ordenarCards(filtrados, ordemCardsAtual), GRUPOS_HISTORICO), ordemCardsAtual, dadosExib);
+  lista.innerHTML = blocos.map(b => b.grupo ? htmlGrupo(b) : htmlCard(b.card)).join('')
+    + ordenarCards(movidos, ordemCardsAtual).map(htmlMovido).join('');
 }
 
 // ---- Propostas da cotação: uma coluna por PROPOSTA (idCotacaoFornecedor), não por nome ----
@@ -2251,6 +2595,8 @@ function setTab(tab){
 }
 
 function render(){
+  // opções do filtro Destino = destinos das solicitações carregadas desta filial (destino_nome)
+  atualizarOpcoesFiltroDestino(solicitacoes.filter(s => s.filial_sigla ? s.filial_sigla === currentFilialSigla : (s.filial_nome || '').includes(currentFilialSigla)));
   const statusMap = { pendente:'pendente', lancada:'lançada', cancelada:'cancelada' };
   const filtradas = solicitacoes.filter(s=>{
     const statusOk = s.status === statusMap[currentTab];
@@ -2259,14 +2605,15 @@ function render(){
       : (s.filial_nome || '').includes(currentFilialSigla); // fallback p/ registros antigos sem filial_sigla
     const funcOk = !filtroFuncionarioAtual || mesmaPessoa(s.solicitante_nome, filtroFuncionarioAtual);
     const produtoOk = !filtroProdutoAtual || (s.itens || []).some(it => (it.descricao_produto || '').toLowerCase().includes(filtroProdutoAtual));
-    return statusOk && filialOk && funcOk && produtoOk;
+    const destinoOk = cardPassaDestino(s, filtroDestinoAtual);
+    return statusOk && filialOk && funcOk && produtoOk && destinoOk;
   });
   const container = document.getElementById('listItems');
   if (!filtradas.length){
     container.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação aqui.</p>`;
     return;
   }
-  container.innerHTML = filtradas.map(s=>{
+  container.innerHTML = ordenarCards(filtradas, ordemCardsAtual).map(s=>{
     const dt = new Date(s.data_solicitacao).toLocaleDateString('pt-BR');
     const badgeClass = s.status === 'lançada' ? 'lancada' : (s.status === 'cancelada' ? 'cancelada' : 'pendente');
     const itensHtml = (s.itens||[]).map(it=>`
