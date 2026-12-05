@@ -94,8 +94,6 @@
   button:disabled{opacity:.6; cursor:not-allowed;}
   .btn-primary:hover{background:var(--accent-dark);}
   .btn-ghost{background:transparent; color:var(--accent); border:1px solid var(--accent);}
-  a.link-estoque{display:inline-flex; align-items:center; justify-content:center; min-height:44px; text-decoration:none; font-weight:600; font-size:15px; border-radius:8px; padding:12px 16px;}
-  a.link-estoque-sm{font-size:13px; border-radius:20px; padding:10px 14px;}
   .btn-danger{background:transparent; color:var(--cancelada); border:1px solid var(--cancelada);}
   .btn-sm{padding:10px 14px; font-size:13px; min-height:40px;}
   .tabs{display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap;}
@@ -111,17 +109,6 @@
   .item-row:last-child{border-bottom:none;}
   .muted{color:var(--muted-strong); font-size:13px;}
   .top-row{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;}
-  .hist-card-info{min-width:0; flex:1 1 auto;}
-  .hist-card-qtd{flex:0 0 auto; margin-left:8px; white-space:nowrap;}
-  .hist-card-titulo{display:block; white-space:normal; overflow-wrap:anywhere;}
-  /* Possível duplicidade (alertaDuplicata vindo do proxy): ícone ⚠️ ao lado do título + balão */
-  .hist-card-titulo-linha{display:flex; align-items:flex-start; gap:2px; min-width:0;}
-  .hist-card-titulo-linha .hist-card-titulo{flex:1 1 auto; min-width:0;}
-  .dup-alerta-btn{flex:0 0 44px; width:44px; height:44px; min-height:44px; margin:-12px -6px -12px 0; padding:0; border:none; border-radius:50%; background:transparent; color:inherit; font-size:18px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;}
-  .dup-alerta-btn:hover, .dup-alerta-btn[aria-expanded="true"]{background:rgba(245,158,11,.18);}
-  .dup-popover{position:fixed; z-index:45; max-width:min(320px, calc(100vw - 16px)); box-sizing:border-box; background:#fffbeb; color:var(--text); border:1px solid var(--pendente); border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.15); padding:10px 12px; font-size:14px; line-height:1.4; white-space:normal; overflow-wrap:anywhere;}
-  .dup-popover[hidden]{display:none;}
-  .dup-alerta-detalhe{margin-top:6px; padding:8px 10px; background:#fffbeb; color:var(--text); border:1px solid var(--pendente); border-radius:8px; font-size:13px; overflow-wrap:anywhere;}
   .fab{position:fixed; bottom:20px; right:20px; width:56px; height:56px; border:none; padding:0; border-radius:50%; background:var(--accent); color:#fff; font-size:28px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer;}
 .filtros-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;}
   .filtros-grid > div{min-width:0; position:relative;}
@@ -129,9 +116,6 @@
   .segmento{display:inline-flex; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:3px;}
   .segmento button{background:transparent; color:var(--muted-strong); padding:8px 14px; min-height:40px; font-size:13px; border-radius:8px;}
   .segmento button.ativo{background:var(--accent); color:#fff;}
-  /* toggle "Só com ⚠️" no .filtros-grid: mesma altura dos inputs, ativo = estilo do .segmento */
-  .filtro-toggle{width:100%; min-height:44px; padding:11px 12px; background:#fff; color:var(--muted-strong); border:1px solid var(--border); font-size:15px; font-weight:600; text-align:left;}
-  .filtro-toggle[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff;}
   .periodo-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;}
   .periodo-acoes{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
   .periodo-acoes button{flex:1 1 auto;}
@@ -187,10 +171,8 @@
     }
     #listItems .card, #historicoLista .card{margin-bottom:0;}
 
-    /* filtros (solicitante / setor / produto / fornecedor / número / só com ⚠️): até 6 lado a lado; os
-       visíveis variam (escopo "Minhas" esconde o solicitante, setor e ⚠️ só no Histórico), então
-       auto-fit faz os que sobram ocuparem a linha toda */
-    #listView > .filtros-grid{max-width:none; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));}
+    /* filtros (funcionário / produto) não precisam esticar até a borda */
+    #listView > .filtros-grid{max-width:none; grid-template-columns:repeat(4, 1fr);}
 
     /* modais viram diálogo centralizado, não gaveta subindo de baixo */
     .overlay{align-items:center; justify-content:center;}
@@ -206,6 +188,22 @@
 
     /* stepper não precisa espremer tanto, dá mais respiro */
     .step{width:96px;}
+  }
+
+  /* MOBILE: tabelas viram cartões empilhados (rótulo à esquerda, valor à direita) */
+  @media (max-width:859px){
+    .tb-wrap{ overflow:visible !important; max-height:none !important; }
+    table.tb-cards, .tb-cards tbody, .tb-cards tr, .tb-cards td{ display:block; width:100%; }
+    .tb-cards thead{ display:none; }
+    .tb-cards tr{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:10px; }
+    .tb-cards td{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:5px 0 !important; border:0 !important; text-align:right; white-space:normal !important; min-width:0 !important; overflow-wrap:anywhere; }
+    .tb-cards td[data-label]::before{ content:attr(data-label); flex:0 0 auto; color:var(--muted-strong); font-size:12px; text-align:left; }
+    .tb-cards td.tb-prod{ display:block; text-align:left; font-weight:600; padding-bottom:8px !important; margin-bottom:4px; border-bottom:1px solid var(--border) !important; }
+    .tb-cards td.tb-prod::before{ display:none; }
+    .tb-cards td.tb-acoes{ display:flex; flex-wrap:wrap; justify-content:flex-start; gap:8px; padding-top:8px !important; }
+    .tb-cards td.tb-acoes .btn-sm{ min-height:40px; }
+    .tb-cards td > div{ flex:1; text-align:right; }
+    .tb-cards td.tb-prod > div{ text-align:left; font-weight:400; }
   }
 </style>
 </head>
@@ -274,7 +272,6 @@
         </button>
       </div>
       <button id="btnAbrirPagamentos" class="btn-ghost hidden" style="margin-top:20px; width:100%;" onclick="abrirPagamentos()">💳 Pagamentos em aberto (semana atual)</button>
-      <a href="estoque.html" class="btn-ghost link-estoque" style="margin-top:12px; width:100%;">📦 Estoque</a>
     </div>
   </div>
 
@@ -320,18 +317,11 @@
         <button id="escopoTodas" onclick="setEscopo('todas')">👥 Todas</button>
       </div>
       <button class="filial-badge" onclick="trocarFilial()">🏢 <span id="filialAtivaLabel"></span> · Trocar</button>
-      <a href="estoque.html" class="btn-ghost btn-sm link-estoque link-estoque-sm">📦 Estoque</a>
     </div>
     <div class="filtros-grid">
       <div id="boxFiltroFuncionario">
         <label for="filtroFuncionario" style="margin:0 0 4px;">Solicitante</label>
         <select id="filtroFuncionario" onchange="onFiltroFuncionarioChange()">
-          <option value="">Todos</option>
-        </select>
-      </div>
-      <div id="boxFiltroSetorConsumo" class="hidden">
-        <label for="filtroSetorConsumo" style="margin:0 0 4px;">Setor de consumo</label>
-        <select id="filtroSetorConsumo" onchange="onFiltroSetorConsumoChange()">
           <option value="">Todos</option>
         </select>
       </div>
@@ -349,10 +339,6 @@
         <label for="filtroNumero" style="margin:0 0 4px;">Nº solic./cotação/pedido</label>
         <input id="filtroNumero" placeholder="Número" inputmode="numeric" oninput="onFiltroNumeroChange()" style="padding-right:36px;">
         <button id="btnLimparNumero" onclick="limparFiltroNumero()" class="hidden btn-limpar" title="Limpar número" aria-label="Limpar número">✕</button>
-      </div>
-      <div id="boxFiltroSoAlerta" class="hidden">
-        <label id="lblFiltroSoAlerta" style="margin:0 0 4px;">Possível duplicidade</label>
-        <button type="button" id="filtroSoAlerta" class="filtro-toggle" aria-pressed="false" aria-describedby="lblFiltroSoAlerta" onclick="alternarFiltroSoAlerta()">Só com ⚠️ (<span id="filtroSoAlertaQtd">0</span>)</button>
       </div>
     </div>
     <div class="tabs" id="tabsMain">
@@ -396,11 +382,16 @@
         <div class="step-line"></div>
         <div class="step step-amarelo" data-grupo="pedido_aguardando_pagamento" onclick="setGrupoHistorico('pedido_aguardando_pagamento')">
           <div class="step-circle-wrap"><div class="step-circle">7</div><span class="step-badge zero" id="stepBadge-pedido_aguardando_pagamento">0</span></div>
-          <div class="step-label">Aguardando pagamento</div>
+          <div class="step-label">Aguardando pagamento (boleto/outros)</div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step step-amarelo" data-grupo="pedido_aguardando_cartao" onclick="setGrupoHistorico('pedido_aguardando_cartao')">
+          <div class="step-circle-wrap"><div class="step-circle">8</div><span class="step-badge zero" id="stepBadge-pedido_aguardando_cartao">0</span></div>
+          <div class="step-label">Aguardando cartão de crédito</div>
         </div>
         <div class="step-line"></div>
         <div class="step step-verde" data-grupo="pedido_aprovado_concluido" onclick="setGrupoHistorico('pedido_aprovado_concluido')">
-          <div class="step-circle-wrap"><div class="step-circle">8</div><span class="step-badge zero" id="stepBadge-pedido_aprovado_concluido">0</span></div>
+          <div class="step-circle-wrap"><div class="step-circle">9</div><span class="step-badge zero" id="stepBadge-pedido_aprovado_concluido">0</span></div>
           <div class="step-label">Concluído</div>
         </div>
       </div>
@@ -780,8 +771,8 @@ function renderPagamentos(){
     return `<th onclick="ordenarPagamentos('${col}')" style="padding:6px 8px; cursor:pointer; user-select:none; white-space:nowrap;">${label}${seta(col)}</th>`;
   }
   lista.innerHTML = `
-    <div style="overflow:auto; max-height:70vh;">
-      <table style="border-collapse:separate; border-spacing:0; font-size:13px; min-width:100%;">
+    <div class="tb-wrap" style="overflow:auto; max-height:70vh;">
+      <table class="tb-cards" style="border-collapse:separate; border-spacing:0; font-size:13px; min-width:100%;">
         <thead>
           <tr style="text-align:left; color:var(--muted); font-size:12px;">
             ${th('novoVencimento','Vencimento')}
@@ -802,15 +793,15 @@ function renderPagamentos(){
             const selecionado = pagamentosSelecionados.has(idPag);
             return `
               <tr style="border-bottom:1px solid var(--border);">
-                <td style="padding:6px 8px; white-space:nowrap;">${pg.novoVencimento || '—'}</td>
-                <td style="padding:6px 8px;">${pg.idPagamento}</td>
-                <td style="padding:6px 8px;">${pg.siglaFilial || '—'}</td>
-                <td style="padding:6px 8px;">${mesmoNome ? '' : (pg.fornecedor || '—')}</td>
-                <td style="padding:6px 8px;">${pg.sacado || '—'}</td>
-                <td class="${selecionado?'valor-selecionado':''}" onclick="toggleSelecaoPagamento(this,'${idPag}')" style="padding:6px 8px; white-space:nowrap; font-weight:600; cursor:pointer;" title="Clique para somar · valor bruto do GSB: ${pg.valorAbertoBruto}">${Number(pg.valorAberto).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</td>
-                <td style="padding:6px 8px;">${pg.tipoMovimento || '—'}</td>
-                <td style="padding:6px 8px;">${pg.observacao || '—'}</td>
-                <td style="padding:6px 8px; white-space:nowrap;">
+                <td data-label="Vencimento" style="padding:6px 8px; white-space:nowrap;">${pg.novoVencimento || '—'}</td>
+                <td data-label="ID Pag." style="padding:6px 8px;">${pg.idPagamento}</td>
+                <td data-label="Filial" style="padding:6px 8px;">${pg.siglaFilial || '—'}</td>
+                <td data-label="Fornecedor" style="padding:6px 8px;">${mesmoNome ? '' : (pg.fornecedor || '—')}</td>
+                <td data-label="Sacado" style="padding:6px 8px;">${pg.sacado || '—'}</td>
+                <td data-label="Valor aberto" class="${selecionado?'valor-selecionado':''}" onclick="toggleSelecaoPagamento(this,'${idPag}')" style="padding:6px 8px; white-space:nowrap; font-weight:600; cursor:pointer;" title="Clique para somar · valor bruto do GSB: ${pg.valorAbertoBruto}">${Number(pg.valorAberto).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</td>
+                <td data-label="Tipo mov." style="padding:6px 8px;">${pg.tipoMovimento || '—'}</td>
+                <td data-label="Observação" style="padding:6px 8px;">${pg.observacao || '—'}</td>
+                <td class="tb-acoes" style="padding:6px 8px; white-space:nowrap;">
                   ${pg.idCotacao ? `<button class="btn-ghost btn-sm" onclick="verDetalhePagamento(this,'${pg.idPedidoCompra}','${pg.dataPedido||''}','cotacao')">Ver cotação</button>` : ''}
                   ${pg.idPedidoCompra ? `<button class="btn-ghost btn-sm" onclick="verDetalhePagamento(this,'${pg.idPedidoCompra}','${pg.dataPedido||''}','pedido')">Ver pedido</button>` : ''}
                 </td>
@@ -942,42 +933,6 @@ let pagamentosDados = [];
 let pagamentosOrdenacao = { coluna: 'novoVencimento', direcao: 'asc' };
 let pagamentosSelecionados = new Set();
 let filtroNumeroAtual = '';
-let filtroSetorConsumoAtual = '';
-let filtroSoAlertaAtual = false; // "Só com ⚠️" (só Histórico); em memória, não persiste
-
-// Toggle "Só com ⚠️": restringe o Histórico aos cards com alertaDuplicata (detecção é no proxy)
-function alternarFiltroSoAlerta(){
-  filtroSoAlertaAtual = !filtroSoAlertaAtual;
-  document.getElementById('filtroSoAlerta').setAttribute('aria-pressed', String(filtroSoAlertaAtual));
-  if (currentTab === 'historico') renderHistorico();
-}
-
-// Setor de consumo (setorNome vem do proxy nos cards do Histórico); o filtro só aparece/age no Histórico
-function onFiltroSetorConsumoChange(){
-  filtroSetorConsumoAtual = document.getElementById('filtroSetorConsumo').value;
-  if (currentTab === 'historico') renderHistorico();
-}
-
-function solicitacaoNoSetor(s, setor){
-  return !setor || s.setorNome === setor;
-}
-
-// Opções = setores distintos dos dados carregados (já filtrados pela filial), em ordem alfabética.
-// Mantém a seleção se o setor ainda existir nos dados novos; senão volta para "Todos".
-function atualizarListaSetoresConsumo(){
-  const nomes = Array.from(new Set(
-    historicoDados
-      .filter(s => !s.filialSigla || s.filialSigla === currentFilialSigla)
-      .map(s => (s.setorNome || '').trim())
-      .filter(Boolean)
-  )).sort((a,b) => a.localeCompare(b, 'pt-BR'));
-  const sel = document.getElementById('filtroSetorConsumo');
-  const valorAtual = filtroSetorConsumoAtual;
-  sel.innerHTML = '<option value="">Todos</option>' + nomes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  const aindaExiste = nomes.includes(valorAtual);
-  sel.value = aindaExiste ? valorAtual : '';
-  filtroSetorConsumoAtual = sel.value;
-}
 
 function onFiltroFuncionarioChange(){
   filtroFuncionarioAtual = document.getElementById('filtroFuncionario').value;
@@ -1128,7 +1083,6 @@ async function carregarHistorico(){
     const fim = document.getElementById('histDataFim').value;
     historicoDados = await api(`/gsb/historico-solicitacoes?inicio=${inicio}&fim=${fim}&filial=${currentFilialSigla}&meus=${escopoMeus() ? 1 : 0}`);
     atualizarListaFuncionarios();
-    atualizarListaSetoresConsumo();
     historicoCarregando = false;
     renderHistorico();
   }catch(e){
@@ -1170,7 +1124,7 @@ function linhaPedido(s){
   const fmtData = (d) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
   const pessoas = textoPessoas([{label:'Comprador', nome:s.compradorPedido}, {label:'Responsável', nome:s.responsavelPedido}]);
   let pagamentoTxt = '';
-  if (s.grupo === 'pedido_aguardando_pagamento' || s.grupo === 'pedido_aprovado_concluido' || (s.grupo === 'pedido_aprovado_aberto' && s.pagamentoPago)){
+  if (s.grupo === 'pedido_aguardando_pagamento' || s.grupo === 'pedido_aguardando_cartao' || s.grupo === 'pedido_aprovado_concluido' || (s.grupo === 'pedido_aprovado_aberto' && s.pagamentoPago)){
     if (s.pagamentoPago){
       pagamentoTxt = ' · Pagamento: quitado' + (s.grupo === 'pedido_aprovado_aberto' ? ' (adiantado, ainda não entregue)' : '');
     } else if (s.pagamentoValorAberto != null){
@@ -1201,134 +1155,26 @@ function tituloPorGrupo(s){
   return `Pedido nº ${s.numeroPedido || '—'}`;
 }
 
-// Etapas 5–8 (pedido): o título leva os destinos do pedido ("Pedido nº 123 — 📦 A, 🌱 B").
-const GRUPOS_PEDIDO_HISTORICO = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
-
-// Título completo do card de pedido: tituloPorGrupo(s) + " — " + destinosPedido (se houver).
-// destinosPedido vem pronto do proxy (pedidoscomprasdestinacoes), já ordenado e separado por ", ".
-function tituloPedidoComDestinos(s){
-  const destinos = s.destinosPedido ? String(s.destinosPedido).replace(/\s+/g, ' ').trim() : '';
-  return destinos ? `${tituloPorGrupo(s)} — ${destinos}` : tituloPorGrupo(s);
-}
-
-const GRUPOS_HISTORICO = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
-
-// Filtros do Histórico (exceto etapa e "Só com ⚠️"): filial, solicitante, produto, fornecedor,
-// número e setor. Período e Minhas/Todas já vêm aplicados pela API em historicoDados.
-// Usado por renderHistorico() e atualizarContadoresStepper() — lista e badges ficam coerentes.
-function passaFiltrosHistorico(s, f){
-  return (!s.filialSigla || s.filialSigla === f.filialSigla) &&
-    (!f.funcionario || [s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, f.funcionario))) &&
-    (!f.produto || (s.itens || []).some(it => (it.produto || '').toLowerCase().includes(f.produto))) &&
-    (!f.fornecedor || solicitacaoTemFornecedor(s, f.fornecedor)) &&
-    (!f.numero || solicitacaoTemNumero(s, f.numero)) &&
-    solicitacaoNoSetor(s, f.setor);
-}
-function cardTemAlertaDuplicata(s){
-  return !!mensagemDuplicata(s);
-}
-// Badges por etapa + total de cards com ⚠️ (todas as etapas) entre os que passam nos outros filtros.
-// Com f.soAlerta, os badges contam só os cards com ⚠️; comAlerta não depende do toggle.
-function contagensHistorico(dados, f, grupos){
-  const porGrupo = {};
-  grupos.forEach(g => porGrupo[g] = 0);
-  let comAlerta = 0;
-  dados.forEach(s => {
-    if (!passaFiltrosHistorico(s, f)) return;
-    const alerta = cardTemAlertaDuplicata(s);
-    if (alerta && porGrupo[s.grupo] != null) comAlerta++;
-    if (f.soAlerta && !alerta) return;
-    if (porGrupo[s.grupo] != null) porGrupo[s.grupo]++;
-  });
-  return { porGrupo, comAlerta };
-}
-function filtrosHistoricoAtuais(){
-  return {
-    filialSigla: currentFilialSigla,
-    funcionario: filtroFuncionarioAtual,
-    produto: filtroProdutoAtual,
-    fornecedor: filtroFornecedorAtual,
-    numero: filtroNumeroAtual,
-    setor: filtroSetorConsumoAtual,
-    soAlerta: filtroSoAlertaAtual,
-  };
-}
+const GRUPOS_HISTORICO = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'];
 
 function atualizarContadoresStepper(){
-  const { porGrupo: contagens, comAlerta } = contagensHistorico(historicoDados, filtrosHistoricoAtuais(), GRUPOS_HISTORICO);
+  const contagens = {};
+  GRUPOS_HISTORICO.forEach(g => contagens[g] = 0);
+  historicoDados.forEach(s => {
+    if (s.filialSigla && s.filialSigla !== currentFilialSigla) return;
+    if (filtroFuncionarioAtual && ![s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, filtroFuncionarioAtual))) return;
+    if (filtroProdutoAtual && !s.itens.some(it => (it.produto || '').toLowerCase().includes(filtroProdutoAtual))) return;
+    if (filtroFornecedorAtual && !solicitacaoTemFornecedor(s, filtroFornecedorAtual)) return;
+    if (filtroNumeroAtual && !solicitacaoTemNumero(s, filtroNumeroAtual)) return;
+    if (contagens[s.grupo] != null) contagens[s.grupo]++;
+  });
   GRUPOS_HISTORICO.forEach(g => {
     const el = document.getElementById('stepBadge-' + g);
     if (!el) return;
     el.textContent = contagens[g];
     el.classList.toggle('zero', contagens[g] === 0);
   });
-  const qtd = document.getElementById('filtroSoAlertaQtd');
-  if (qtd) qtd.textContent = comAlerta;
 }
-
-// ── Possível duplicidade (alertaDuplicata do proxy) ──
-// Ícone ⚠️ no card abre um balão com a mensagem (toque no celular, clique/teclado no desktop).
-// Um balão por vez; fecha ao tocar fora, tocar de novo no ícone, Escape, rolar ou trocar de tela.
-function mensagemDuplicata(s){
-  const a = s && s.alertaDuplicata;
-  if (!a) return '';
-  return String(a.mensagem || (a.rotuloPar ? `Possível duplicidade com ${a.rotuloPar}` : '')).trim();
-}
-let dupBotaoAberto = null;
-function dupPopoverEl(){
-  let el = document.getElementById('dupPopover');
-  if (!el){
-    el = document.createElement('div');
-    el.id = 'dupPopover';
-    el.className = 'dup-popover';
-    el.setAttribute('role', 'tooltip');
-    el.hidden = true;
-    el.addEventListener('click', e => e.stopPropagation());
-    document.body.appendChild(el);
-  }
-  return el;
-}
-function fecharAlertaDuplicata(devolverFoco){
-  const el = document.getElementById('dupPopover');
-  if (el) el.hidden = true;
-  const btn = dupBotaoAberto;
-  dupBotaoAberto = null;
-  if (btn){
-    btn.setAttribute('aria-expanded', 'false');
-    btn.removeAttribute('aria-describedby');
-    if (devolverFoco && document.body.contains(btn)) btn.focus();
-  }
-}
-function alternarAlertaDuplicata(ev, btn){
-  ev.stopPropagation(); // não abre o detalhe do card
-  ev.preventDefault();
-  if (dupBotaoAberto === btn){ fecharAlertaDuplicata(); return; }
-  fecharAlertaDuplicata();
-  const el = dupPopoverEl();
-  el.textContent = btn.getAttribute('data-msg') || '';
-  el.hidden = false;
-  posicionarAlertaDuplicata(el, btn);
-  btn.setAttribute('aria-expanded', 'true');
-  btn.setAttribute('aria-describedby', 'dupPopover');
-  dupBotaoAberto = btn;
-}
-// posiciona abaixo do ícone (ou acima, se não couber), sempre dentro da tela
-function posicionarAlertaDuplicata(el, btn){
-  const r = btn.getBoundingClientRect();
-  const margem = 8;
-  el.style.left = '0px'; el.style.top = '0px';
-  const w = el.offsetWidth, h = el.offsetHeight;
-  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-  let left = Math.min(Math.max(margem, r.right - w), vw - w - margem);
-  let top = r.bottom + 4;
-  if (top + h > vh - margem && r.top - h - 4 >= margem) top = r.top - h - 4;
-  el.style.left = Math.max(margem, left) + 'px';
-  el.style.top = Math.max(margem, top) + 'px';
-}
-document.addEventListener('click', () => { if (dupBotaoAberto) fecharAlertaDuplicata(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && dupBotaoAberto) fecharAlertaDuplicata(true); });
-window.addEventListener('scroll', () => { if (dupBotaoAberto) fecharAlertaDuplicata(); }, true);
-window.addEventListener('resize', () => { if (dupBotaoAberto) posicionarAlertaDuplicata(dupPopoverEl(), dupBotaoAberto); });
 
 function renderHistorico(){
   const lista = document.getElementById('historicoLista');
@@ -1337,16 +1183,16 @@ function renderHistorico(){
     return;
   }
   atualizarContadoresStepper();
-  const f = filtrosHistoricoAtuais();
   const filtrados = historicoDados.filter(s =>
+    (!s.filialSigla || s.filialSigla === currentFilialSigla) &&
     s.grupo === currentGrupoHistorico &&
-    passaFiltrosHistorico(s, f) &&
-    (!f.soAlerta || cardTemAlertaDuplicata(s))
+    (!filtroFuncionarioAtual || [s.solicitante, s.cotador, s.responsavelCotacao, s.compradorPedido, s.responsavelPedido].some(n => mesmaPessoa(n, filtroFuncionarioAtual))) &&
+    (!filtroProdutoAtual || s.itens.some(it => (it.produto || '').toLowerCase().includes(filtroProdutoAtual))) &&
+    (!filtroFornecedorAtual || solicitacaoTemFornecedor(s, filtroFornecedorAtual)) &&
+    (!filtroNumeroAtual || solicitacaoTemNumero(s, filtroNumeroAtual))
   );
-  fecharAlertaDuplicata();
   if (!filtrados.length){
-    const msgVazia = f.soAlerta ? 'Nenhum card com alerta nesse grupo.' : 'Nenhuma solicitação nesse grupo.';
-    lista.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">${msgVazia}</p>`;
+    lista.innerHTML = '<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação nesse grupo.</p>';
     return;
   }
   lista.innerHTML = filtrados.map(s=>{
@@ -1356,27 +1202,9 @@ function renderHistorico(){
     const linhaCota = linhaCotacao(s);
     const linhaPed = linhaPedido(s);
 
-    // Título com a observação do estágio: "Solicitação Nº 590 — obs" (obs da solicitação),
-    // "Cotação nº 123 — observação" (obsCotacao = cotacoes.observacao) ou
-    // "Pedido nº 123 — DESTINO A, DESTINO B" (destinosPedido = destinos distintos do pedido, vindos de
-    // pedidoscomprasdestinacoes, do mais frequente por item ao menos; sem destino → só o título).
-    // Nas etapas de pedido o sufixo é só destinosPedido (nunca obs/obsCotacao/obsPedido).
-    // Quebra linha pelo CSS (.hist-card-titulo) para mostrar o texto inteiro; tooltip com o texto completo.
-    const obsBruta = (s.grupo === 'aberto' || s.grupo === 'aprovada_sem_cotacao') ? s.obs
-      : (s.grupo === 'em_cotacao' || s.grupo === 'cotacao_aprovada') ? s.obsCotacao
-      : GRUPOS_PEDIDO_HISTORICO.includes(s.grupo) ? s.destinosPedido
-      : null;
-    const obsCard = obsBruta ? String(obsBruta).replace(/\s+/g, ' ').trim() : '';
-    const tituloTexto = obsCard ? `${tituloPorGrupo(s)} — ${obsCard}` : tituloPorGrupo(s);
-    const titulo = esc(tituloTexto);
-    const tituloAttr = obsCard ? ` title="${esc(tituloTexto)}"` : '';
+    const titulo = tituloPorGrupo(s);
     const linhas = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
       .map(l => `<div class="muted" style="margin-top:2px;">${l}</div>`).join('');
-    // Possível duplicidade: só exibe o que o proxy mandou (alertaDuplicata); a detecção é no proxy.
-    const msgDup = mensagemDuplicata(s);
-    const botaoDup = msgDup
-      ? `<button type="button" class="dup-alerta-btn" aria-label="${esc(msgDup)}" aria-expanded="false" aria-haspopup="true" data-msg="${esc(msgDup)}" onclick="alternarAlertaDuplicata(event, this)">⚠️</button>`
-      : '';
 
     const barraEntrega = s.grupo === 'pedido_aprovado_aberto' ? (() => {
       const pct = percentualEntrega(s);
@@ -1394,131 +1222,50 @@ function renderHistorico(){
     return `
       <div class="card ${corClass}" style="cursor:pointer;" onclick="abrirDetalheHistorico('${s.idSolicitacaoCompra}')">
         <div class="top-row">
-          <div class="hist-card-info">
-            <div class="hist-card-titulo-linha">
-              <strong class="hist-card-titulo"${tituloAttr}>${titulo}</strong>
-              ${botaoDup}
-            </div>
+          <div>
+            <strong>${titulo}</strong>
             ${linhas}
           </div>
-          <span class="muted hist-card-qtd">${s.itens.length} ${s.itens.length===1?'item':'itens'} ›</span>
+          <span class="muted" style="white-space:nowrap; margin-left:12px; flex:0 0 auto;">${s.itens.length} ${s.itens.length===1?'item':'itens'} ›</span>
         </div>
         ${barraEntrega}
       </div>`;
   }).join('');
 }
 
-// ---- Propostas da cotação: uma coluna por PROPOSTA (idCotacaoFornecedor), não por nome ----
-// Mesma regra de compras-proxy/lib/propostasCotacao.js (testada lá). Um fornecedor pode mandar
-// 2+ propostas (marcas) na mesma cotação; agrupar pelo nome fazia uma sobrescrever a outra.
-function _propTexto(v){ return v == null ? '' : String(v).trim(); }
-function _propNomeFornecedor(p){ return _propTexto(p && p.fornecedor) || 'Fornecedor'; }
-// chave: idCotacaoFornecedor; dado antigo sem id → fornecedor+marca+idFicha+valores (nunca o nome sozinho)
-function _propChaveBase(p){
-  if (p && p.idCotacaoFornecedor != null && p.idCotacaoFornecedor !== '') return 'id:' + p.idCotacaoFornecedor;
-  return ['sem-id', _propNomeFornecedor(p), _propTexto(p && p.marcaObservacao),
-    p && p.idFicha != null ? p.idFicha : '',
-    p && p.valorUnitario != null ? Number(p.valorUnitario) : '',
-    p && p.valorTotal != null ? Number(p.valorTotal) : ''].join('|');
-}
-// [{chave, proposta}] do item; chaves repetidas no mesmo item ganham "#2", "#3"... (nada se perde)
-function propostasComChave(item){
-  const vistos = new Map();
-  return ((item && item.propostasCotacao) || []).filter(Boolean).map(p => {
-    const base = _propChaveBase(p);
-    const n = (vistos.get(base) || 0) + 1;
-    vistos.set(base, n);
-    return { chave: n === 1 ? base : base + '#' + n, proposta: p };
-  });
-}
-function _propCmpTexto(a, b){ return a.localeCompare(b, 'pt-BR', { sensitivity:'base' }); }
-function _propCmpId(a, b){
-  const na = Number(a), nb = Number(b);
-  const aOk = a != null && a !== '' && Number.isFinite(na);
-  const bOk = b != null && b !== '' && Number.isFinite(nb);
-  if (aOk && bOk) return na - nb;
-  if (aOk !== bOk) return aOk ? -1 : 1;
-  return _propCmpTexto(_propTexto(a), _propTexto(b));
-}
-// rótulo: "Fornecedor — MARCA" | "Fornecedor (proposta N)" (sem marca, 2+ do fornecedor) | "Fornecedor"
-function rotuloColunaProposta(coluna, posicao, qtdDoFornecedor){
-  if (coluna.marca) return coluna.fornecedor + ' — ' + coluna.marca;
-  if (qtdDoFornecedor > 1) return coluna.fornecedor + ' (proposta ' + posicao + ')';
-  return coluna.fornecedor;
-}
-// colunas ordenadas por fornecedor, marca, idCotacaoFornecedor
-function montarColunasPropostas(itens){
-  const porChave = new Map();
-  (itens || []).forEach(it => propostasComChave(it).forEach(({ chave, proposta: p }) => {
-    let col = porChave.get(chave);
-    if (!col){
-      col = { chave, idCotacaoFornecedor: p.idCotacaoFornecedor != null ? p.idCotacaoFornecedor : null,
-        idFicha: p.idFicha != null ? p.idFicha : null, fornecedor: _propNomeFornecedor(p), marcas: new Set(), observacao: null };
-      porChave.set(chave, col);
-    }
-    const marca = _propTexto(p.marcaObservacao);
-    if (marca) col.marcas.add(marca);
-    if (!col.observacao && _propTexto(p.observacao)) col.observacao = _propTexto(p.observacao);
-  }));
-  const colunas = Array.from(porChave.values()).map(c => {
-    const marca = c.marcas.size === 1 ? Array.from(c.marcas)[0] : '';
-    const { marcas, ...resto } = c;
-    return { ...resto, marca };
-  });
-  colunas.sort((a, b) => _propCmpTexto(a.fornecedor, b.fornecedor) || _propCmpTexto(a.marca, b.marca)
-    || _propCmpId(a.idCotacaoFornecedor, b.idCotacaoFornecedor) || _propCmpTexto(a.chave, b.chave));
-  const qtd = new Map(), pos = new Map();
-  colunas.forEach(c => qtd.set(c.fornecedor, (qtd.get(c.fornecedor) || 0) + 1));
-  colunas.forEach(c => {
-    const n = (pos.get(c.fornecedor) || 0) + 1;
-    pos.set(c.fornecedor, n);
-    c.rotulo = rotuloColunaProposta(c, n, qtd.get(c.fornecedor));
-  });
-  return colunas;
-}
-function propostaDaColuna(item, coluna){
-  const achada = propostasComChave(item).find(x => x.chave === coluna.chave);
-  return achada ? achada.proposta : null;
-}
-function propostaTemPreco(p){ return !!p && p.valorUnitario != null && Number(p.valorUnitario) > 0; }
-// menor unitário (> 0) entre TODAS as propostas do item
-function menorUnitarioDoItem(item){
-  let menor = Infinity;
-  ((item && item.propostasCotacao) || []).forEach(p => { if (propostaTemPreco(p) && Number(p.valorUnitario) < menor) menor = Number(p.valorUnitario); });
-  return menor;
-}
-function totalDaColunaProposta(itens, coluna){
-  let soma = 0;
-  (itens || []).forEach(it => { const p = propostaDaColuna(it, coluna); if (p && p.valorTotal != null) soma += Number(p.valorTotal) || 0; });
-  return soma;
-}
-function menorTotalColunas(totais){
-  const validos = (totais || []).filter(v => v > 0);
-  return validos.length ? Math.min(...validos) : Infinity;
-}
-
 function renderMatrizCotacao(s){
   const cotacaoDecidida = s.grupo !== 'em_cotacao';
-  const estagioPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'].includes(s.grupo);
+  const estagioPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'].includes(s.grupo);
   const emEspera = s.grupo === 'pedido_aprovado_aberto';
   function formatarMoeda(v){
     return v == null ? '—' : Number(v).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
   }
-  // uma coluna por proposta (idCotacaoFornecedor): fornecedor, marca, id
-  const colunas = montarColunasPropostas(s.itens);
+  // fornecedores únicos que cotaram algum item, em ordem alfabética
+  const fornecedoresSet = new Set();
+  s.itens.forEach(it => (it.propostasCotacao || []).forEach(p => { if (p.fornecedor) fornecedoresSet.add(p.fornecedor); }));
+  const fornecedores = Array.from(fornecedoresSet).sort((a,b) => a.localeCompare(b));
 
   const container = document.getElementById('histDetalheTabela');
-  if (!colunas.length){
+  if (!fornecedores.length){
     container.innerHTML = '<p class="muted">Nenhuma proposta de fornecedor registrada ainda para essa cotação.</p>';
     return;
   }
 
-  // ⓘ = observação geral do fornecedor nessa proposta (prazo, frete etc.), vinda do GSB
-  const headerFornecedores = colunas.map(c => {
-    const icone = c.observacao ? ` <span title="${esc(c.observacao)}" style="cursor:help; color:var(--accent);">ⓘ</span>` : '';
-    return `<th colspan="2" style="padding:6px 4px; text-align:center; border-left:1px solid var(--border); max-width:150px; white-space:normal; word-break:break-word; height:44px; box-sizing:border-box; position:sticky; top:0; z-index:3; background:var(--card);">${esc(c.rotulo)}${icone}</th>`;
+  // observação do fornecedor (nota geral dele nessa cotação — prazo, frete etc.), vinda do GSB
+  const obsPorFornecedor = {};
+  fornecedores.forEach(f => {
+    for (const it of s.itens){
+      const prop = (it.propostasCotacao || []).find(p => p.fornecedor === f && p.observacao);
+      if (prop){ obsPorFornecedor[f] = prop.observacao; break; }
+    }
+  });
+
+  const headerFornecedores = fornecedores.map(f => {
+    const obs = obsPorFornecedor[f];
+    const icone = obs ? ` <span title="${obs.replace(/"/g,'&quot;')}" style="cursor:help; color:var(--accent);">ⓘ</span>` : '';
+    return `<th colspan="2" style="padding:6px 4px; text-align:center; border-left:1px solid var(--border); max-width:150px; white-space:normal; word-break:break-word; height:44px; box-sizing:border-box; position:sticky; top:0; z-index:3; background:var(--card);">${f}${icone}</th>`;
   }).join('');
-  const subHeader = colunas.map(() =>
+  const subHeader = fornecedores.map(() =>
     `<th style="padding:4px; font-weight:500; text-align:center; border-left:1px solid var(--border); position:sticky; top:44px; z-index:3; background:var(--card);">Unit.</th><th style="padding:4px; font-weight:500; text-align:center; position:sticky; top:44px; z-index:3; background:var(--card);">Total</th>`
   ).join('');
 
@@ -1545,12 +1292,17 @@ function renderMatrizCotacao(s){
   });
 
   const linhas = itensOrdenados.map(it => {
-    // menor preço entre TODAS as propostas do item (inclusive 2+ do mesmo fornecedor)
-    const menorPreco = menorUnitarioDoItem(it);
+    const porFornecedor = {};
+    (it.propostasCotacao || []).forEach(p => { if (p.fornecedor) porFornecedor[p.fornecedor] = p; });
+    let menorPreco = Infinity;
+    fornecedores.forEach(f => {
+      const p = porFornecedor[f];
+      if (p && p.valorUnitario != null && Number(p.valorUnitario) > 0 && Number(p.valorUnitario) < menorPreco) menorPreco = Number(p.valorUnitario);
+    });
     const qtdUm = Number(it.quantidade) === 1;
-    const celulas = colunas.map(c => {
-      const p = propostaDaColuna(it, c);
-      const semPreco = !propostaTemPreco(p);
+    const celulas = fornecedores.map(f => {
+      const p = porFornecedor[f];
+      const semPreco = !p || p.valorUnitario == null || Number(p.valorUnitario) <= 0;
       if (semPreco){
         return qtdUm
           ? `<td colspan="2" style="padding:4px; text-align:center; border-left:1px solid var(--border); color:var(--muted);">—</td>`
@@ -1558,8 +1310,7 @@ function renderMatrizCotacao(s){
       }
       const destacar = cotacaoDecidida ? p.aprovado : (Number(p.valorUnitario) > 0 && Number(p.valorUnitario) === menorPreco);
       const estilo = destacar ? 'font-weight:700; color:var(--lancada);' : '';
-      // 🏷️ só quando a marca do item não é a que já está no cabeçalho da coluna
-      const marca = p.marcaObservacao && String(p.marcaObservacao).trim() !== c.marca
+      const marca = p.marcaObservacao
         ? ` <span title="${String(p.marcaObservacao).replace(/"/g,'&quot;')}" style="cursor:help; font-size:11px;">🏷️</span>`
         : '';
       if (qtdUm){
@@ -1596,11 +1347,18 @@ function renderMatrizCotacao(s){
     </tr>`;
   }).join('');
 
-  // linha de total por coluna/proposta (soma do valor total de cada item cotado nela)
-  const totaisPorColuna = colunas.map(c => totalDaColunaProposta(s.itens, c));
-  const menorTotal = menorTotalColunas(totaisPorColuna);
-  const celulasTotal = colunas.map((c, i) => {
-    const soma = totaisPorColuna[i];
+  // linha de total por fornecedor (soma do valor total de cada item cotado)
+  const totaisPorFornecedor = fornecedores.map(f => {
+    let soma = 0;
+    s.itens.forEach(it => {
+      const p = (it.propostasCotacao || []).find(pp => pp.fornecedor === f);
+      if (p && p.valorTotal != null) soma += Number(p.valorTotal) || 0;
+    });
+    return soma;
+  });
+  const menorTotal = Math.min(...totaisPorFornecedor.filter(v => v > 0));
+  const celulasTotal = fornecedores.map((f, i) => {
+    const soma = totaisPorFornecedor[i];
     if (soma <= 0){
       return `<td colspan="2" style="padding:6px 4px; text-align:center; border-left:1px solid var(--border); color:var(--muted); font-weight:700;">—</td>`;
     }
@@ -1646,16 +1404,12 @@ function exibirDetalheCard(s, modoForcado){
   const linhaSolic = linhaSolicitacao(s);
   const linhaCota = linhaCotacao(s);
   const linhaPed = linhaPedido(s);
-  // Etapas de pedido: mesmo título do card ("Pedido nº 123 — destinos", se houver).
-  const titulo = GRUPOS_PEDIDO_HISTORICO.includes(s.grupo) ? tituloPedidoComDestinos(s) : tituloPorGrupo(s);
+  const titulo = tituloPorGrupo(s);
   document.getElementById('histDetalheTitulo').textContent = titulo;
-  fecharAlertaDuplicata();
-  const msgDup = mensagemDuplicata(s);
   document.getElementById('histDetalheSub').innerHTML = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
-    .map(l => `<div>${l}</div>`).join('')
-    + (msgDup ? `<div class="dup-alerta-detalhe" role="note">⚠️ ${esc(msgDup)}</div>` : '');
+    .map(l => `<div>${l}</div>`).join('');
 
-  const estagiosPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
+  const estagiosPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'];
   const temCotacaoAssociada = s.itens.some(it => (it.propostasCotacao || []).length > 0);
   const mostrarMatriz = modoForcado === 'cotacao' ? temCotacaoAssociada
     : modoForcado === 'pedido' ? false
@@ -1699,7 +1453,7 @@ function exibirDetalheCard(s, modoForcado){
     const outrasPropostas = propostas.filter(p => !p.aprovado);
     const listaPropostas = outrasPropostas.length
       ? `<div style="margin-top:4px;">` + outrasPropostas.map(p => `
-          <div class="muted" style="font-size:12px;">${esc(p.fornecedor || 'Fornecedor')}${p.marcaObservacao && String(p.marcaObservacao).trim() ? ' — ' + esc(String(p.marcaObservacao).trim()) : ''}: ${formatarMoeda(p.valorUnitario)} (unit.)${cotacaoDecidida ? ' — não venceu' : ''}</div>
+          <div class="muted" style="font-size:12px;">${p.fornecedor || 'Fornecedor'}: ${formatarMoeda(p.valorUnitario)} (unit.)${p.marcaObservacao ? ` <span title="${String(p.marcaObservacao).replace(/"/g,'&quot;')}" style="cursor:help;">🏷️</span>` : ''}${cotacaoDecidida ? ' — não venceu' : ''}</div>
         `).join('') + `</div>`
       : '';
     let celulaEntrega = '';
@@ -1709,7 +1463,7 @@ function exibirDetalheCard(s, modoForcado){
         const pct = pedida > 0 ? Math.min(100, Math.round((entregue / pedida) * 100)) : 0;
         const completo = pedida > 0 && entregue >= pedida;
         const cor = completo ? 'var(--lancada)' : 'var(--pendente)';
-        celulaEntrega = `<td style="min-width:110px;">
+        celulaEntrega = `<td data-label="Entregue" style="min-width:110px;">
           <div style="font-size:12px; color:${cor}; font-weight:600; margin-bottom:3px;">${entregue}/${pedida} (${pct}%)</div>
           <div style="background:var(--border); border-radius:20px; height:5px; overflow:hidden;">
             <div style="width:${pct}%; background:${cor}; height:100%; border-radius:20px;"></div>
@@ -1717,27 +1471,25 @@ function exibirDetalheCard(s, modoForcado){
         </td>`;
       } else {
         const entregue = it.pedidoQuantidadeEntregue != null ? it.pedidoQuantidadeEntregue : it.quantidadeEntregue;
-        celulaEntrega = `<td>${entregue != null ? entregue : '—'}</td>`;
+        celulaEntrega = `<td data-label="Entregue">${entregue != null ? entregue : '—'}</td>`;
       }
     }
     return `
     <tr>
-      <td>${it.quantidade}</td>
-      <td>${it.unidade || '—'}</td>
-      <td>${it.produto}${listaPropostas}</td>
-      ${temPrecoCotacao ? `<td>${formatarMoeda(it.cotacaoValorUnitario)}</td><td>${formatarMoeda(it.cotacaoValorTotal)}</td>` : ''}
-      ${temPrecoPedido ? `<td>${formatarMoeda(it.valorUnitario)}</td><td>${formatarMoeda(it.valorTotal)}</td>` : ''}
+      <td class="tb-prod" data-label="Produto">${it.produto}${listaPropostas}</td>
+      <td data-label="Qtd.">${it.quantidade}${it.unidade ? ' ' + it.unidade : ''}</td>
+      ${temPrecoCotacao ? `<td data-label="Preço cotação">${formatarMoeda(it.cotacaoValorUnitario)}</td><td data-label="Total cotação">${formatarMoeda(it.cotacaoValorTotal)}</td>` : ''}
+      ${temPrecoPedido ? `<td data-label="Preço pedido">${formatarMoeda(it.valorUnitario)}</td><td data-label="Total pedido">${formatarMoeda(it.valorTotal)}</td>` : ''}
       ${celulaEntrega}
-      ${temDestino ? `<td>${it.destino || '—'}</td>` : ''}
+      ${temDestino ? `<td data-label="Destino">${it.destino || '—'}</td>` : ''}
     </tr>`;
   }).join('');
   document.getElementById('histDetalheTabela').innerHTML = `
-    <table style="width:100%; border-collapse:collapse; font-size:14px;">
+    <table class="tb-cards" style="width:100%; border-collapse:collapse; font-size:14px;">
       <thead>
         <tr style="text-align:left; color:var(--muted); font-size:12px;">
-          <th style="padding:6px 4px;">Qtd.</th>
-          <th style="padding:6px 4px;">Unid.</th>
           <th style="padding:6px 4px;">Produto</th>
+          <th style="padding:6px 4px;">Qtd.</th>
           ${temPrecoCotacao ? `<th style="padding:6px 4px;">Preço Cotação</th><th style="padding:6px 4px;">Total Cotação</th>` : ''}
           ${temPrecoPedido ? `<th style="padding:6px 4px;">Preço Pedido</th><th style="padding:6px 4px;">Total Pedido</th>` : ''}
           ${temEntrega ? `<th style="padding:6px 4px;">Entregue</th>` : ''}
@@ -1761,8 +1513,6 @@ function setTab(tab){
   document.querySelectorAll('#tabsMain .tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
   document.getElementById('listItems').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   document.getElementById('historicoView').classList.toggle('hidden', tab !== 'historico');
-  document.getElementById('boxFiltroSetorConsumo').classList.toggle('hidden', tab !== 'historico');
-  document.getElementById('boxFiltroSoAlerta').classList.toggle('hidden', tab !== 'historico');
   document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
   document.getElementById('fabAdd').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   if (tab === 'admin') carregarAdmin();
