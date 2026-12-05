@@ -22,7 +22,7 @@ const ctx = vm.createContext({});
 vm.runInContext(nomes.map(extrair).join('\n'), ctx);
 const { contagensHistorico, cardTemAlertaDuplicata } = ctx;
 
-const GRUPOS = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aprovado_concluido'];
+const GRUPOS = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'];
 const base = { filialSigla:'HGO', funcionario:'', produto:'', fornecedor:'', numero:'', setor:'', soAlerta:false };
 const card = (o) => ({ filialSigla:'HGO', itens:[], ...o });
 const dup = { mensagem:'Possível duplicidade com Solicitação Nº 2' };
@@ -59,4 +59,19 @@ test('combina com os outros filtros (setor, número)', () => {
   assert.equal(contagensHistorico(dados, { ...base, setor:'Oficina' }, GRUPOS).comAlerta, 1);
   assert.equal(contagensHistorico(dados, { ...base, numero:'1' }, GRUPOS).comAlerta, 1);
   assert.equal(contagensHistorico(dados, { ...base, numero:'99', soAlerta:true }, GRUPOS).comAlerta, 0);
+});
+
+test('etapa "Aguardando cartão de crédito": GRUPOS_HISTORICO, GRUPOS_PEDIDO_HISTORICO e stepper 8/9', () => {
+  const lista = (nome) => {
+    const m = html.match(new RegExp(`const ${nome} = (\\[[^\\]]*\\]);`));
+    assert.ok(m, `${nome} não encontrado`);
+    return JSON.parse(m[1].replace(/'/g, '"'));
+  };
+  assert.deepEqual(lista('GRUPOS_HISTORICO'), GRUPOS);
+  assert.deepEqual(lista('GRUPOS_PEDIDO_HISTORICO'),
+    ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido']);
+  assert.match(html, /data-grupo="pedido_aguardando_cartao"[\s\S]*?step-circle">8<[\s\S]*?Aguardando cartão de crédito/);
+  assert.match(html, /data-grupo="pedido_aprovado_concluido"[\s\S]*?step-circle">9</);
+  const r = contagensHistorico([card({ grupo:'pedido_aguardando_cartao', numeroSolicitacao:7 })], base, GRUPOS);
+  assert.equal(r.porGrupo.pedido_aguardando_cartao, 1);
 });
