@@ -78,6 +78,21 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   **“Desfazer vínculo”**. Não-admin nunca vê candidatas nem botões de gravar. Tudo gravado no proxy, nunca em
   localStorage. No Histórico, cards com `vinculoApp` mostram “📱 Pedido do app nº …” (card e detalhe,
   `htmlLinhaVinculoApp`; só exibição). Testado em `tests/vinculo-gsb.test.mjs`.
+- **Histórico GSB no card vinculado** (desktop e celular; qualquer aba em que o card esteja vinculado): dentro do
+  `.vinc-gsb-ok` (`htmlResumoHistoricoGsb`): linha de resumo (etapa em português, cotação nº/data, pedido(s) nº/data,
+  fornecedor, valor total, % entregue, pagamento quitado/em aberto — só o que o proxy mandar; sem admin/financeiro o
+  proxy não manda valores), linha do tempo em chips (`.hist-gsb-tempo`: feitas ✓, atual destacada com
+  `aria-current`, futuras apagadas; quebra linha, sem rolagem lateral) e `<details>` “Ver etapas”/“Ocultar” com datas
+  (só as que existem), NF (nº/data ou “NF registrada”), pedidos e itens (pedida/entregue/valor). Tudo com `esc()`.
+  Estados: “Carregando histórico GSB…” / “Não achei essa solicitação no histórico do GSB.” (sem toast) / resumo.
+  Carga: `render()` → `garantirHistoricoVinculos` (só depois dos cards; uma busca em lote dos vinculados da filial em
+  `/gsb/historico-vinculos?ids=…&filial=…&meus=…`, chip “histórico GSB”; não repete com os mesmos ids/filial/escopo por
+  5 min; erro/`carregando` retenta após 20 s na próxima renderização). Testado em `tests/historico-no-card.test.mjs`.
+- **Celular (max-width 859px) sem aba Histórico**: escondida por CSS e por JS (`hidden`/`aria-hidden`,
+  `aplicarTelaEstreita` ouvindo `matchMedia` change). `setTab('historico')` no celular vai para a aba de solicitações
+  anterior (`abaParaTela`), sem `carregarHistorico()`; encolher a tela/girar no Histórico sai dele. Sem
+  `/gsb/historico-solicitacoes` no celular (nem `setEscopo`, nem “Ver no Histórico”, que não aparece no celular —
+  continua no desktop). `ehTelaEstreita()` = `matchMedia('(max-width: 859px)')`.
 - **Carregamento da tela inicial** (testado em `tests/carregamento-inicial.test.mjs`):
   - Aviso `#carregandoApp` (spinner CSS, `role="status"`, `aria-live="polite"`) já no HTML, mostrado por um
     `<script>` curto quando há token salvo; some quando `#filialScreen` ou `#loginView` aparece. Após 5 s:

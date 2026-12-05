@@ -17,7 +17,8 @@ function extrair(nome){
   throw new Error(`fim de ${nome} não encontrado`);
 }
 const nomes = ['esc','temVinculoGsb','estadoVinculoGsb','isoDataGsb','fmtDataGsb','somarDiasIso','periodoParaVinculo',
-  'idBaseGsb','acharCardVinculoHistorico','htmlBotaoVerVinculo','htmlBlocoVinculoGsb','htmlLinhaVinculoApp'];
+  'idBaseGsb','acharCardVinculoHistorico','htmlBotaoVerVinculo','htmlBlocoVinculoGsb','htmlLinhaVinculoApp',
+  'fmtMoedaGsb','fmtDataOuTexto','partesResumoGsb','htmlLinhaDoTempoGsb','htmlDetalheHistoricoGsb','htmlResumoHistoricoGsb'];
 const ctx = vm.createContext({});
 vm.runInContext(nomes.map(extrair).join('\n'), ctx);
 const F = ctx;
@@ -56,8 +57,9 @@ test('não-admin: só vê o vinculado, sem Desfazer; nunca vê candidatas', () =
   assert.doesNotMatch(h, /Desfazer vínculo|É a mesma solicitação|Não é/);
 });
 
-test('fora das Lançadas não mostra bloco', () => {
-  assert.equal(F.estadoVinculoGsb({ id:1, status:'pendente', numero_solicitacao_gsb:'5' }, { admin:true }).tipo, 'nenhum');
+test('fora das Lançadas: sem candidatas; se já vinculado, mostra o bloco vinculado (com o histórico GSB)', () => {
+  assert.equal(F.estadoVinculoGsb({ id:1, status:'pendente', numero_solicitacao_gsb:'5' }, { admin:true }).tipo, 'vinculado');
+  assert.equal(F.estadoVinculoGsb({ id:1, status:'pendente' }, { admin:true, candidatas:[cand()] }).tipo, 'nenhum');
   assert.equal(F.estadoVinculoGsb({ id:1, status:'cancelada' }, { admin:true, candidatas:[cand()] }).tipo, 'nenhum');
 });
 

@@ -87,6 +87,11 @@ export function recursosFaltando(src){
   if (!/onclick\s*=\s*["']desfazerVinculoGsb\(this\)["'][^>]*>Desfazer vínculo</.test(src)) falta.push('vínculo GSB: botão “Desfazer vínculo”');
   if (!/\$\{htmlVinculoGsbDoCard\(s\)\}/.test(src)) falta.push('vínculo GSB: render() não mostra o bloco');
   if (!/📱 Pedido do app nº/.test(src) || conta(src, /(?<!function )htmlLinhaVinculoApp\(s\)/) < 2) falta.push('vínculo GSB: linha “Pedido do app nº” no Histórico');
+  // celular: sem aba Histórico (CSS + JS) e sem fetch do Histórico; resumo GSB no card vinculado
+  if (!/@media \(max-width:859px\)\{ #tabsMain \.tab\[data-tab="historico"\]\{display:none !important;\} \}/.test(src)) falta.push('celular: aba Histórico oculta por CSS');
+  if (!/function\s+ehTelaEstreita\s*\(/.test(src) || !/tab = abaParaTela\(tab, ehTelaEstreita\(\), currentTab\);/.test(src)) falta.push('celular: setTab não evita o Histórico');
+  if (!/function\s+htmlResumoHistoricoGsb\s*\(/.test(src) || !/\$\{htmlResumoHistoricoGsb\(idApp, est\.historico\)\}/.test(src)) falta.push('histórico GSB no card: resumo no bloco vinculado');
+  if (!/\/gsb\/historico-vinculos\?ids=/.test(src) || !/garantirHistoricoVinculos\(solicitacoes\.filter/.test(src)) falta.push('histórico GSB no card: busca em lote após render()');
   // carregamento: aviso inicial, esqueleto da lista, chip de segundo plano, "Tentar de novo", só 401 desloga
   if (!/<div id="carregandoApp"[^>]*role="status"[^>]*aria-live="polite"/.test(src)) falta.push('carregamento: aviso inicial #carregandoApp');
   if (!/class="spinner"/.test(src)) falta.push('carregamento: spinner do aviso inicial');
@@ -203,6 +208,13 @@ test('sem o vínculo com o GSB é denunciado', () => {
   assert.deepEqual(recursosFaltando(html.replace(/>Desfazer vínculo</g, '><')), ['vínculo GSB: botão “Desfazer vínculo”']);
   assert.deepEqual(recursosFaltando(html.replace(/\$\{htmlVinculoGsbDoCard\(s\)\}/g, '')), ['vínculo GSB: render() não mostra o bloco']);
   assert.deepEqual(recursosFaltando(html.replace(/📱 Pedido do app nº/g, 'x')), ['vínculo GSB: linha “Pedido do app nº” no Histórico']);
+});
+
+test('sem a regra do celular ou sem o resumo GSB no card é denunciado', () => {
+  assert.deepEqual(recursosFaltando(html.replace('#tabsMain .tab[data-tab="historico"]{display:none !important;}', '')), ['celular: aba Histórico oculta por CSS']);
+  assert.deepEqual(recursosFaltando(html.replace('tab = abaParaTela(tab, ehTelaEstreita(), currentTab);', '')), ['celular: setTab não evita o Histórico']);
+  assert.deepEqual(recursosFaltando(html.replace(/\$\{htmlResumoHistoricoGsb\(idApp, est\.historico\)\}/g, '')), ['histórico GSB no card: resumo no bloco vinculado']);
+  assert.deepEqual(recursosFaltando(html.replace(/\/gsb\/historico-vinculos/g, '/x')), ['histórico GSB no card: busca em lote após render()']);
 });
 
 test('sem os avisos de carregamento é denunciado', () => {

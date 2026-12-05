@@ -165,6 +165,23 @@
   .vinc-gsb-nota{margin:6px 0 0; font-size:12px; color:var(--muted);}
   .vinc-app-linha{margin-top:4px; font-size:12px; color:var(--muted-strong); overflow-wrap:anywhere;}
   @media (max-width:480px){ .vinc-gsb-acoes{flex-direction:column;} .vinc-gsb-acoes .vinc-btn{width:100%;} }
+  /* resumo do histórico GSB dentro do bloco vinculado (desktop e celular) */
+  .hist-gsb{margin-top:6px; font-size:13px;}
+  .hist-gsb-linha{color:var(--muted-strong); line-height:1.5;}
+  .hist-gsb-linha strong{color:inherit;}
+  .hist-gsb-status{font-size:13px;}
+  .hist-gsb-tempo{list-style:none; display:flex; flex-wrap:wrap; gap:4px 6px; margin:8px 0 2px; padding:0;}
+  .hist-gsb-passo{font-size:13px; padding:3px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); opacity:.65;}
+  .hist-gsb-passo.feito{opacity:1; color:var(--muted-strong);}
+  .hist-gsb-passo.feito::before{content:"✓ ";}
+  .hist-gsb-passo.atual{opacity:1; color:#fff; background:var(--accent); border-color:var(--accent); font-weight:600;}
+  .hist-gsb-det{margin-top:6px;}
+  .hist-gsb-det summary{cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--accent); font-weight:600;}
+  .hist-gsb-det[open] .hist-gsb-ver, .hist-gsb-det:not([open]) .hist-gsb-ocultar{display:none;}
+  .hist-gsb-det ul{margin:4px 0; padding-left:18px;}
+  .hist-gsb-det h4{margin:8px 0 2px; font-size:13px;}
+  /* celular: sem aba Histórico (o histórico GSB vai no próprio card) */
+  @media (max-width:859px){ #tabsMain .tab[data-tab="historico"]{display:none !important;} }
   /* card alvo do "Ver": destaque por ~3s */
   .card.dup-destaque{outline:3px solid var(--accent); outline-offset:2px; box-shadow:0 0 0 7px rgba(37,99,235,.22); transition:box-shadow .3s, outline-color .3s;}
   .card[data-card-id]:focus{outline:3px solid var(--focus); outline-offset:2px;}
@@ -738,7 +755,7 @@ async function setEscopo(novo){
   try{ localStorage.setItem('compras_escopo', novo); }catch(e){}
   aplicarEscopoNaTela();
   await carregarSolicitacoes();
-  if (currentTab === 'historico') carregarHistorico();
+  if (currentTab === 'historico' && !ehTelaEstreita()) carregarHistorico();
 }
 let currentGrupoHistorico = 'aberto';
 // Ordenação dos cards (Pendentes/Lançadas/Canceladas e as 9 etapas do Histórico); fica no aparelho.
@@ -2869,7 +2886,37 @@ function abrirAdmin(){
   setTab('admin');
 }
 
+// ── CELULAR (max-width 859px): sem aba Histórico; o histórico GSB aparece no card vinculado ──
+const MQ_TELA_ESTREITA = '(max-width: 859px)';
+function ehTelaEstreita(){
+  return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia(MQ_TELA_ESTREITA).matches);
+}
+// Aba que pode abrir: no celular o Histórico vira a aba de solicitações anterior (ou Pendentes).
+function abaParaTela(tab, estreita, anterior){
+  if (tab !== 'historico' || !estreita) return tab;
+  return ['pendente', 'lancada', 'cancelada'].includes(anterior) ? anterior : 'pendente';
+}
+// Esconde a aba também para leitor de tela; se estava no Histórico e a tela encolheu, sai dele.
+function aplicarTelaEstreita(){
+  const estreita = ehTelaEstreita();
+  const aba = document.querySelector('#tabsMain .tab[data-tab="historico"]');
+  if (aba){
+    aba.hidden = estreita;
+    if (estreita){ aba.setAttribute('aria-hidden', 'true'); aba.setAttribute('tabindex', '-1'); }
+    else { aba.removeAttribute('aria-hidden'); aba.removeAttribute('tabindex'); }
+  }
+  if (estreita && currentTab === 'historico') setTab('pendente');
+  else if (currentTab !== 'historico' && currentTab !== 'admin' && solicitacoesEstado === 'pronto' && currentFilialSigla) render();
+}
+if (typeof window !== 'undefined' && window.matchMedia){
+  const mqEstreita = window.matchMedia(MQ_TELA_ESTREITA);
+  if (mqEstreita.addEventListener) mqEstreita.addEventListener('change', aplicarTelaEstreita);
+  else if (mqEstreita.addListener) mqEstreita.addListener(aplicarTelaEstreita);
+  aplicarTelaEstreita(); // estado inicial (aba já some por CSS; aqui também para leitor de tela)
+}
+
 function setTab(tab){
+  tab = abaParaTela(tab, ehTelaEstreita(), currentTab);
   currentTab = tab;
   if (tab !== 'historico') esconderBarraVoltar();
   document.querySelectorAll('#tabsMain .tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
@@ -2903,6 +2950,9 @@ function render(){
     return statusOk && filialOk && funcOk && produtoOk && destinoOk;
   });
   if (currentTab === 'lancada') garantirCandidatasVinculo();
+  // histórico GSB dos vinculados da filial (todas as abas numa busca só), depois dos cards aparecerem
+  garantirHistoricoVinculos(solicitacoes.filter(s => temVinculoGsb(s) && (s.filial_sigla ? s.filial_sigla === currentFilialSigla
+    : (s.filial_nome || '').includes(currentFilialSigla))).map(s => String(s.id)).slice(0, 100));
   const container = document.getElementById('listItems');
   if (!filtradas.length){
     container.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação aqui.</p>`;
@@ -3061,11 +3111,14 @@ function temVinculoGsb(s){
     || String(s && s.id_solicitacao_compra_gsb != null ? s.id_solicitacao_compra_gsb : '').trim());
 }
 // Qual bloco mostrar no card das Lançadas: 'vinculado' | 'candidatas' | 'nenhum'.
+// Vinculado aparece em qualquer aba (com o resumo do histórico GSB); candidatas só nas Lançadas.
 function estadoVinculoGsb(s, ctx){
-  if (!s || s.status !== 'lançada') return { tipo:'nenhum' };
+  if (!s) return { tipo:'nenhum' };
   const admin = !!(ctx && ctx.admin);
   if (temVinculoGsb(s)) return { tipo:'vinculado', numero: String(s.numero_solicitacao_gsb || s.id_solicitacao_compra_gsb).trim(),
-    idGsb: s.id_solicitacao_compra_gsb != null ? String(s.id_solicitacao_compra_gsb) : '', podeDesfazer: admin };
+    idGsb: s.id_solicitacao_compra_gsb != null ? String(s.id_solicitacao_compra_gsb) : '', podeDesfazer: admin,
+    estreita: !!(ctx && ctx.estreita), historico: (ctx && ctx.historico) || null };
+  if (s.status !== 'lançada') return { tipo:'nenhum' };
   const lista = Array.isArray(ctx && ctx.candidatas) ? ctx.candidatas.slice(0, 3) : [];
   if (!admin || !lista.length) return { tipo:'nenhum' };
   return { tipo:'candidatas', candidatas: lista, podeDescartar: !(ctx && ctx.descarteDisponivel === false) };
@@ -3116,9 +3169,11 @@ function htmlBlocoVinculoGsb(s, est){
   if (!est || est.tipo === 'nenhum') return '';
   const idApp = String(s.id);
   if (est.tipo === 'vinculado'){
+    // celular: sem "Ver no Histórico" (não há aba); o histórico vai no próprio card
+    const acoes = (est.estreita ? '' : htmlBotaoVerVinculo(idApp, est.idGsb, est.numero, '')) + (est.podeDesfazer
+      ? `<button type="button" class="btn-danger btn-sm vinc-btn" data-app="${esc(idApp)}" onclick="desfazerVinculoGsb(this)">Desfazer vínculo</button>` : '');
     return `<div class="vinc-gsb vinc-gsb-ok"><div class="vinc-gsb-titulo">✅ GSB nº ${esc(est.numero)}</div>
-      <div class="vinc-gsb-acoes">${htmlBotaoVerVinculo(idApp, est.idGsb, est.numero, '')}${est.podeDesfazer
-        ? `<button type="button" class="btn-danger btn-sm vinc-btn" data-app="${esc(idApp)}" onclick="desfazerVinculoGsb(this)">Desfazer vínculo</button>` : ''}</div></div>`;
+      ${htmlResumoHistoricoGsb(idApp, est.historico)}${acoes ? `<div class="vinc-gsb-acoes">${acoes}</div>` : ''}</div>`;
   }
   const cands = est.candidatas.map(c => {
     const resumo = [`<strong>GSB nº ${esc(c.numeroSolicitacao)}</strong>`, esc(fmtDataGsb(c.dataSolicitacao)), esc(c.solicitante || ''),
@@ -3139,7 +3194,132 @@ function htmlVinculoGsbDoCard(s){
   const c = candidatasVinculo;
   const porApp = c.porApp && c.filial === currentFilialSigla ? c.porApp : {};
   return htmlBlocoVinculoGsb(s, estadoVinculoGsb(s, { admin: !!(currentUser && currentUser.admin),
-    candidatas: porApp[String(s.id)] || [], descarteDisponivel: c.descarteDisponivel }));
+    candidatas: porApp[String(s.id)] || [], descarteDisponivel: c.descarteDisponivel,
+    estreita: ehTelaEstreita(), historico: temVinculoGsb(s) ? estadoHistoricoCard(String(s.id), historicoVinculos) : null }));
+}
+// ── HISTÓRICO GSB NO CARD VINCULADO (desktop e celular) ──
+// Depois que os cards aparecem: uma busca em lote (/gsb/historico-vinculos) só com os ids vinculados visíveis.
+// Erro/carregando → tenta de novo na próxima renderização (após um intervalo curto), sem travar a lista nem toast.
+const HIST_VINC_FRESCO_MS = 5 * 60 * 1000;
+const HIST_VINC_RETENTAR_MS = 20 * 1000;
+let historicoVinculos = { chave:null, porApp:{}, naoEncontrados:[], pendentes:[], erro:false, em:0, buscando:false };
+function invalidarHistoricoVinculos(){ historicoVinculos = { chave:null, porApp:{}, naoEncontrados:[], pendentes:[], erro:false, em:0, buscando:false }; }
+function chaveHistoricoVinculos(ids, filial, meus){
+  return [ids.slice().sort().join(','), filial || '', meus ? 1 : 0].join('|');
+}
+// Precisa buscar? (ids/filial/escopo mudaram, ou a resposta envelheceu; erro/carregando retentam mais cedo)
+function precisaBuscarHistoricoVinculos(hv, chave, agora){
+  if (!chave || hv.buscando) return false;
+  if (hv.chave !== chave) return true;
+  const incompleto = hv.erro || (hv.pendentes && hv.pendentes.length);
+  return agora - hv.em > (incompleto ? HIST_VINC_RETENTAR_MS : HIST_VINC_FRESCO_MS);
+}
+async function garantirHistoricoVinculos(ids){
+  if (!currentUser || !currentFilialSigla || !ids || !ids.length) return;
+  const chave = chaveHistoricoVinculos(ids, currentFilialSigla, escopoMeus());
+  if (!precisaBuscarHistoricoVinculos(historicoVinculos, chave, Date.now())) return;
+  const hv = historicoVinculos;
+  if (hv.chave !== chave){ hv.porApp = {}; hv.naoEncontrados = []; hv.pendentes = []; hv.erro = false; }
+  hv.chave = chave; hv.buscando = true;
+  bgIniciar('histórico GSB');
+  let mudou = false;
+  try{
+    const r = await api('/gsb/historico-vinculos?ids=' + encodeURIComponent(ids.join(',')) + '&filial=' + encodeURIComponent(currentFilialSigla)
+      + '&meus=' + (escopoMeus() ? 1 : 0));
+    if (historicoVinculos === hv && hv.chave === chave){
+      hv.porApp = (r && r.resumos) || {}; hv.naoEncontrados = (r && r.naoEncontrados) || [];
+      hv.pendentes = (r && r.carregando) ? (r.pendentes || ids) : []; hv.erro = false; hv.em = Date.now(); mudou = true;
+    }
+  }catch(e){
+    if (historicoVinculos === hv && hv.chave === chave){ hv.erro = true; hv.em = Date.now(); mudou = true; }
+  }finally{
+    hv.buscando = false;
+    bgFim('histórico GSB');
+  }
+  if (mudou && currentTab !== 'historico' && currentTab !== 'admin') render();
+}
+// Estado do resumo de um card: { tipo:'carregando' | 'erro' | 'ok', resumo }
+function estadoHistoricoCard(idApp, hv){
+  const id = String(idApp);
+  const r = hv && hv.porApp && hv.porApp[id];
+  if (r && !r.pendente) return { tipo:'ok', resumo: r };
+  if (hv && (hv.naoEncontrados || []).map(String).includes(id)) return { tipo:'erro' };
+  if (hv && hv.erro && !hv.buscando) return { tipo:'erro' };
+  return { tipo:'carregando' };
+}
+function fmtMoedaGsb(v){
+  const n = typeof v === 'number' ? v : Number(v);
+  if (v == null || v === '' || !isFinite(n)) return '';
+  return n.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+}
+function fmtDataOuTexto(d){ return fmtDataGsb(d) || String(d == null ? '' : d).trim(); }
+// Linha de resumo: etapa, cotação, pedido(s), fornecedor, valor, % entregue, pagamento — só o que existir.
+function partesResumoGsb(r){
+  const p = [];
+  if (r.rotuloEtapa) p.push(`<strong>${esc(r.rotuloEtapa)}</strong>`);
+  if (r.numeroCotacao) p.push(`Cotação nº ${esc(r.numeroCotacao)}${r.dataCotacao ? ' (' + esc(fmtDataOuTexto(r.dataCotacao)) + ')' : ''}`);
+  const peds = Array.isArray(r.pedidos) ? r.pedidos : [];
+  if (peds.length === 1) p.push(`Pedido nº ${esc(peds[0].numeroPedido)}${peds[0].dataPedido ? ' (' + esc(fmtDataOuTexto(peds[0].dataPedido)) + ')' : ''}`);
+  else if (peds.length > 1) p.push(`${peds.length} pedidos: nº ${peds.map(x => esc(x.numeroPedido)).join(', ')}`);
+  const forns = [...new Set(peds.map(x => x.fornecedorPedido).filter(Boolean))];
+  const forn = forns.length ? forns.join(', ') : r.fornecedorCotacao;
+  if (forn) p.push(esc(forn));
+  if (r.valorTotal != null && fmtMoedaGsb(r.valorTotal)) p.push(esc(fmtMoedaGsb(r.valorTotal)));
+  if (r.percentualEntrega != null) p.push(`${esc(r.percentualEntrega)}% entregue`);
+  if (r.pagamentoPago === true) p.push('Pagamento quitado');
+  else if (r.pagamentoValorAberto != null && Number(r.pagamentoValorAberto) > 0) p.push(`${esc(fmtMoedaGsb(r.pagamentoValorAberto))} em aberto`);
+  return p;
+}
+function htmlLinhaDoTempoGsb(lt){
+  if (!Array.isArray(lt) || !lt.length) return '';
+  return `<ol class="hist-gsb-tempo" aria-label="Etapas no GSB">${lt.map(p => {
+    const cls = p.atual ? 'atual' : (p.feito ? 'feito' : 'futuro');
+    const estado = p.atual ? ' (etapa atual)' : (p.feito ? ' (feita)' : '');
+    return `<li class="hist-gsb-passo ${cls}"${p.atual ? ' aria-current="step"' : ''}><span>${esc(p.rotulo)}</span><span class="sr-only">${estado}</span></li>`;
+  }).join('')}</ol>`;
+}
+function htmlDetalheHistoricoGsb(r){
+  const datas = [];
+  if (r.dataSolicitacao) datas.push(`Solicitação: ${esc(fmtDataOuTexto(r.dataSolicitacao))}`);
+  (r.linhaDoTempo || []).forEach(p => {
+    if (p.chave !== 'solicitacao' && p.data) datas.push(`${esc(p.rotulo)}: ${esc(fmtDataOuTexto(p.data))}`);
+  });
+  const peds = (r.pedidos || []).map(x => {
+    const notas = (x.notas || []).map(n => n.numero ? `NF ${esc(n.numero)}${n.data ? ' (' + esc(fmtDataOuTexto(n.data)) + ')' : ''}` : 'NF registrada');
+    const partes = [`Pedido nº ${esc(x.numeroPedido)}`, x.dataPedido ? esc(fmtDataOuTexto(x.dataPedido)) : '', esc(x.fornecedorPedido || ''),
+      esc(x.rotuloEtapa || ''), x.valorTotal != null ? esc(fmtMoedaGsb(x.valorTotal)) : '',
+      x.percentualEntrega != null ? `${esc(x.percentualEntrega)}% entregue` : '', x.destinosPedido ? 'Destino: ' + esc(x.destinosPedido) : '',
+      notas.join(', ')].filter(Boolean);
+    return `<li>${partes.join(' · ')}</li>`;
+  }).join('');
+  const itens = (r.itens || []).map(it => {
+    const qtd = `${esc(it.quantidade || '')}${it.unidade ? ' ' + esc(it.unidade) : ''}`;
+    const extra = [it.quantidadePedida != null ? `pedida ${esc(it.quantidadePedida)}` : '',
+      it.quantidadeEntregue != null && it.quantidadePedida != null ? `entregue ${esc(it.quantidadeEntregue)}` : '',
+      it.valorTotal != null ? esc(fmtMoedaGsb(it.valorTotal)) : ''].filter(Boolean);
+    return `<li>${esc(it.produto || '')} — ${qtd}${extra.length ? ' · ' + extra.join(' · ') : ''}</li>`;
+  }).join('');
+  return `${datas.length ? `<h4>Datas</h4><ul>${datas.map(d => `<li>${d}</li>`).join('')}</ul>` : ''}`
+    + `${peds ? `<h4>${(r.pedidos || []).length > 1 ? 'Pedidos' : 'Pedido'}</h4><ul>${peds}</ul>` : ''}`
+    + `${itens ? `<h4>Itens</h4><ul>${itens}</ul>` : ''}`;
+}
+// Bloco "Ver etapas" aberto fica aberto entre renderizações (só na memória da página).
+const detalhesGsbAbertos = new Set();
+function lembrarDetalheGsb(el){
+  const id = el && el.dataset ? el.dataset.app : '';
+  if (!id) return;
+  if (el.open) detalhesGsbAbertos.add(id); else detalhesGsbAbertos.delete(id);
+}
+// Resumo do histórico GSB dentro do bloco vinculado: carregando / não achei / resumo + linha do tempo + detalhe.
+function htmlResumoHistoricoGsb(idApp, h){
+  if (!h) return '';
+  if (h.tipo === 'carregando') return '<p class="vinc-gsb-nota hist-gsb-status" role="status">Carregando histórico GSB…</p>';
+  if (h.tipo !== 'ok' || !h.resumo) return '<p class="vinc-gsb-nota hist-gsb-status">Não achei essa solicitação no histórico do GSB.</p>';
+  const r = h.resumo;
+  const det = htmlDetalheHistoricoGsb(r);
+  const aberto = typeof detalhesGsbAbertos !== 'undefined' && detalhesGsbAbertos.has(String(idApp));
+  return `<div class="hist-gsb"><div class="hist-gsb-linha">${partesResumoGsb(r).join(' · ')}</div>${htmlLinhaDoTempoGsb(r.linhaDoTempo)}${det
+    ? `<details class="hist-gsb-det" data-app="${esc(idApp)}"${aberto ? ' open' : ''} ontoggle="lembrarDetalheGsb(this)"><summary><span class="hist-gsb-ver">Ver etapas</span><span class="hist-gsb-ocultar">Ocultar</span></summary>${det}</details>` : ''}</div>`;
 }
 // Linha discreta no card/detalhe do Histórico quando o proxy marcou `vinculoApp`.
 function htmlLinhaVinculoApp(s){
@@ -3156,6 +3336,7 @@ async function acaoVinculoGsb(btn, fn){
     showToast((e && e.message) || 'Erro', true);
   }
   invalidarCandidatasVinculo();
+  invalidarHistoricoVinculos();
   await carregarSolicitacoes();
 }
 function confirmarVinculoGsb(btn){
@@ -3183,6 +3364,7 @@ function desfazerVinculoGsb(btn){
 // "Ver no Histórico": período que cobre a data, filtros limpos + nº GSB, etapa certa, rola e destaca.
 // Reusa a navegação do "Ver …" da duplicidade; "← Voltar" retorna à aba e ao card de origem.
 async function verVinculoNoHistorico(btn){
+  if (ehTelaEstreita()) return; // celular: sem aba Histórico (o resumo está no card)
   const d = btn.dataset;
   const alvo = { idSolicitacaoCompra: d.gsb || '', numeroSolicitacao: d.num || '', filialSigla: currentFilialSigla };
   const ini = document.getElementById('histDataInicio'), fim = document.getElementById('histDataFim');
