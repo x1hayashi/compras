@@ -27,6 +27,14 @@ Checados por `tests/recursosEssenciais.test.mjs`:
 - **Matriz de cotação por proposta** — uma coluna por proposta (`montarColunasPropostas`),
   não por nome de fornecedor.
 - **Alerta de duplicidade** — ícone ⚠️ no card (`alertaDuplicata` / `mensagemDuplicata`).
+  - Botão **“Ver …”** no alerta (um por par: `verParDuplicata` + `rotuloVerPar`; o `.card` tem
+    `data-card-id`), que troca etapa/desfaz filtro se preciso, rola, destaca e mostra
+    “← Voltar ao card anterior”.
+  - Botão **“Confirmar”** no alerta (`abrirDecisaoDuplicidade`): diálogo com “É duplicidade” /
+    “São pedidos diferentes” (+ Cancelar e Desfazer). Grava no proxy (`/gsb/duplicidade-decisoes`),
+    nunca em localStorage. `aplicarDecisoesDuplicidade` é espelho de
+    `compras-proxy/lib/decisoesDuplicidade.js` — mantenha os dois alinhados
+    (testado em `tests/duplicidade-acoes.test.mjs`).
 - **9 etapas de status do Histórico** (`GRUPOS_HISTORICO`, com `data-grupo` e `stepBadge-…`):
   aberto, aprovada_sem_cotacao, em_cotacao, cotacao_aprovada, pedido_aberto,
   pedido_aprovado_aberto, pedido_aguardando_pagamento, pedido_aguardando_cartao,

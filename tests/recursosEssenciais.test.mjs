@@ -40,6 +40,11 @@ export function recursosFaltando(src){
   if (!/function\s+mensagemDuplicata\s*\(/.test(src)) falta.push('alerta de duplicidade: function mensagemDuplicata');
   if (!/\.alertaDuplicata\b/.test(src)) falta.push('alerta de duplicidade: leitura de alertaDuplicata');
   if (!/class\s*=\s*["']dup-alerta-btn["'][^`]*>⚠️</.test(src)) falta.push('alerta de duplicidade: ícone ⚠️ no card');
+  // ações do alerta: "Ver <par>" (navega até o card) e "Confirmar" (é duplicidade / são diferentes)
+  if (!/onclick\s*=\s*["']verParDuplicata\([^"']*\)["'][^>]*>\$\{esc\(rotuloVerPar\(/.test(src)) falta.push('alerta de duplicidade: botão “Ver …”');
+  if (!/data-card-id\s*=\s*["']\$\{esc\(String\(s\.idSolicitacaoCompra\)\)\}["']/.test(src)) falta.push('alerta de duplicidade: data-card-id no card');
+  if (!/onclick\s*=\s*["']abrirDecisaoDuplicidade\([^"']*\)["'][^>]*>Confirmar/.test(src)) falta.push('alerta de duplicidade: botão “Confirmar”');
+  if (!/>É duplicidade</.test(src) || !/>São pedidos diferentes</.test(src)) falta.push('alerta de duplicidade: opções do diálogo Confirmar');
   // 9 etapas do Histórico
   const grupos = gruposDoHistorico(src);
   if (!grupos) falta.push('etapas: const GRUPOS_HISTORICO');
@@ -101,6 +106,17 @@ test('sem o alerta de duplicidade é denunciado', () => {
   const f = recursosFaltando(html.replace(/mensagemDuplicata/g, 'x').replace(/\.alertaDuplicata\b/g, '.x').replace(/dup-alerta-btn/g, 'x'));
   assert.deepEqual(f, ['alerta de duplicidade: function mensagemDuplicata', 'alerta de duplicidade: leitura de alertaDuplicata',
     'alerta de duplicidade: ícone ⚠️ no card']);
+});
+
+test('sem os botões “Ver …” / “Confirmar” do alerta de duplicidade é denunciado', () => {
+  const semVer = recursosFaltando(html.replace(/verParDuplicata/g, 'x'));
+  assert.deepEqual(semVer, ['alerta de duplicidade: botão “Ver …”']);
+  const semConfirmar = recursosFaltando(html.replace(/abrirDecisaoDuplicidade/g, 'x'));
+  assert.deepEqual(semConfirmar, ['alerta de duplicidade: botão “Confirmar”']);
+  const semOpcoes = recursosFaltando(html.replace(/>São pedidos diferentes</g, '><'));
+  assert.deepEqual(semOpcoes, ['alerta de duplicidade: opções do diálogo Confirmar']);
+  const semId = recursosFaltando(html.replace(/data-card-id="\$\{esc\(String\(s\.idSolicitacaoCompra\)\)\}"/g, ''));
+  assert.ok(semId.includes('alerta de duplicidade: data-card-id no card'));
 });
 
 test('sem a etapa pedido_aguardando_cartao (passo, badge ou chave) é denunciado', () => {

@@ -122,6 +122,48 @@
   .dup-popover{position:fixed; z-index:45; max-width:min(320px, calc(100vw - 16px)); box-sizing:border-box; background:#fffbeb; color:var(--text); border:1px solid var(--pendente); border-radius:8px; box-shadow:0 4px 12px rgba(0,0,0,.15); padding:10px 12px; font-size:14px; line-height:1.4; white-space:normal; overflow-wrap:anywhere;}
   .dup-popover[hidden]{display:none;}
   .dup-alerta-detalhe{margin-top:6px; padding:8px 10px; background:#fffbeb; color:var(--text); border:1px solid var(--pendente); border-radius:8px; font-size:13px; overflow-wrap:anywhere;}
+  /* ações do alerta: "Ver <par>" (navega até o card) e "Confirmar" (diálogo de decisão) */
+  .dup-popover{max-width:min(360px, calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow-y:auto;}
+  .dup-popover.dup-folha{left:0 !important; right:0; top:auto !important; bottom:0; max-width:none; width:100%; max-height:75vh; border-radius:16px 16px 0 0; border-width:1px 0 0; padding:14px 16px calc(14px + env(safe-area-inset-bottom));}
+  .dup-msg{margin:0 0 8px; font-weight:500;}
+  .dup-pares{list-style:none; margin:0 0 8px; padding:0;}
+  .dup-pares li{padding:6px 0; border-top:1px dashed var(--pendente);}
+  .dup-pares li:first-child{border-top:none;}
+  .dup-par-motivos{font-size:12px; color:var(--muted-strong); margin:2px 0 4px;}
+  .dup-par-status{font-size:12px; font-weight:600; color:var(--cancelada);}
+  .dup-acoes{display:flex; flex-wrap:wrap; gap:6px;}
+  .dup-acao{min-height:44px; padding:10px 12px; font-size:14px; border-radius:8px; background:#fff; color:var(--accent); border:1px solid var(--accent); text-align:left;}
+  .dup-acao:hover{background:#eff6ff;}
+  .dup-acao-confirmar{background:var(--pendente); border-color:var(--pendente); color:#1a1d23;}
+  .dup-acao-confirmar:hover{background:#d97706; color:#fff;}
+  /* duplicidade confirmada: ⚠️ continua, com borda/fundo vermelhos */
+  .dup-alerta-btn[data-confirmado="1"]{background:#fee2e2; box-shadow:inset 0 0 0 2px var(--cancelada);}
+  .dup-alerta-detalhe.dup-confirmada, .dup-popover.dup-confirmada{background:#fef2f2; border-color:var(--cancelada);}
+  .dup-linha-confirmada{margin-top:4px; font-size:12px; font-weight:600; color:var(--cancelada); overflow-wrap:anywhere;}
+  /* "São pedidos diferentes": registro discreto + Desfazer */
+  .dup-registro{display:flex; align-items:center; flex-wrap:wrap; gap:0 6px; margin-top:4px; font-size:12px; color:var(--muted-strong); overflow-wrap:anywhere;}
+  .dup-registro button{min-height:44px; padding:0 8px; margin:-10px 0; background:none; color:var(--accent); font-size:12px; font-weight:600; text-decoration:underline;}
+  /* card alvo do "Ver": destaque por ~3s */
+  .card.dup-destaque{outline:3px solid var(--accent); outline-offset:2px; box-shadow:0 0 0 7px rgba(37,99,235,.22); transition:box-shadow .3s, outline-color .3s;}
+  .card[data-card-id]:focus{outline:3px solid var(--focus); outline-offset:2px;}
+  /* barra "← Voltar ao card anterior" */
+  .dup-voltar-bar{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:40; width:min(560px, calc(100vw - 24px)); display:flex; align-items:center; gap:8px; padding:8px 8px 8px 12px; background:var(--card); border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.18); font-size:13px;}
+  .dup-voltar-bar[hidden]{display:none;}
+  .dup-voltar-bar .dup-voltar-aviso{flex:1 1 auto; min-width:0; color:var(--muted-strong); overflow-wrap:anywhere;}
+  .dup-voltar-bar .dup-voltar-btn{flex:0 0 auto; min-height:44px; background:var(--accent); color:#fff; font-size:14px; padding:10px 14px;}
+  .dup-voltar-bar .close-btn{flex:0 0 auto;}
+  /* diálogo de decisão */
+  .dup-decisao-pares{list-style:none; margin:8px 0 12px; padding:0;}
+  .dup-decisao-pares label{display:flex; gap:10px; align-items:flex-start; margin:0; padding:10px 12px; min-height:44px; border:1px solid var(--border); border-radius:10px; color:var(--text); font-size:14px; cursor:pointer;}
+  .dup-decisao-pares li + li{margin-top:6px;}
+  .dup-decisao-pares input{width:20px; height:20px; margin:2px 0 0; flex:0 0 auto;}
+  .dup-decisao-pares label:has(input:checked){border-color:var(--accent); background:#eff6ff;}
+  .dup-decisao-botoes{display:grid; gap:8px;}
+  .dup-decisao-botoes button{min-height:48px;}
+  .dup-decisao-sim{background:var(--cancelada); color:#fff;}
+  .dup-decisao-nao{background:var(--lancada); color:#fff;}
+  .dup-decisao-erro{margin:10px 0 0; padding:10px 12px; border-radius:8px; background:#fef2f2; border:1px solid var(--cancelada); color:var(--text); font-size:14px;}
+  .dup-decisao-erro[hidden]{display:none;}
   .fab{position:fixed; bottom:20px; right:20px; width:56px; height:56px; border:none; padding:0; border-radius:50%; background:var(--accent); color:#fff; font-size:28px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.2); cursor:pointer;}
 .filtros-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;}
   .filtros-grid > div{min-width:0; position:relative;}
@@ -562,6 +604,31 @@
   </div>
 </div>
 
+<!-- POSSÍVEL DUPLICIDADE: decidir se é duplicidade ou se são pedidos diferentes -->
+<div class="overlay" id="overlayDupDecisao" onclick="closeOverlayBg(event,'overlayDupDecisao')">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dupDecisaoTitulo">
+    <div class="sheet-header">
+      <h2 id="dupDecisaoTitulo">Possível duplicidade</h2>
+      <button class="close-btn" aria-label="Fechar" onclick="closeOverlay('overlayDupDecisao')">✕</button>
+    </div>
+    <div id="dupDecisaoCorpo"></div>
+    <p id="dupDecisaoErro" class="dup-decisao-erro" role="alert" hidden></p>
+    <div class="dup-decisao-botoes">
+      <button type="button" id="dupDecisaoSim" class="dup-decisao-sim" onclick="decidirDuplicidade('duplicidade')">É duplicidade</button>
+      <button type="button" id="dupDecisaoNao" class="dup-decisao-nao" onclick="decidirDuplicidade('diferentes')">São pedidos diferentes</button>
+      <button type="button" id="dupDecisaoDesfazer" class="btn-danger" onclick="decidirDuplicidade(null)" hidden>Desfazer decisão</button>
+      <button type="button" class="btn-ghost" onclick="closeOverlay('overlayDupDecisao')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- barra fixa depois do "Ver <par>": volta ao card de origem (um nível) -->
+<div id="dupVoltarBar" class="dup-voltar-bar" hidden>
+  <span id="dupVoltarAviso" class="dup-voltar-aviso" role="status" aria-live="polite"></span>
+  <button type="button" class="dup-voltar-btn" onclick="voltarCardAnterior()">← Voltar ao card anterior</button>
+  <button type="button" class="close-btn" aria-label="Fechar barra de voltar" onclick="esconderBarraVoltar()">✕</button>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -629,7 +696,11 @@ async function api(path, opts={}){
   if (token) opts.headers["Authorization"] = "Bearer " + token;
   const res = await fetch(API + path, opts);
   const data = await res.json().catch(()=>({}));
-  if (!res.ok) throw new Error(data.error || "Erro na requisição");
+  if (!res.ok){
+    const err = new Error(data.error || "Erro na requisição");
+    err.status = res.status; err.codigo = data.codigo || null;
+    throw err;
+  }
   return data;
 }
 
@@ -1288,13 +1359,179 @@ function atualizarContadoresStepper(){
 }
 
 // ── Possível duplicidade (alertaDuplicata do proxy) ──
-// Ícone ⚠️ no card abre um balão com a mensagem (toque no celular, clique/teclado no desktop).
-// Um balão por vez; fecha ao tocar fora, tocar de novo no ícone, Escape, rolar ou trocar de tela.
+// Ícone ⚠️ no card abre um balão com a mensagem, um botão "Ver <par>" por par e "Confirmar"
+// (toque no celular, clique/teclado no desktop). No celular estreito o balão vira folha embaixo.
+// Um balão por vez; fecha ao tocar fora, tocar de novo no ícone, Escape, rolar a página ou trocar de
+// tela — clicar nos botões de dentro NÃO fecha (só o "Ver", que fecha e navega).
 function mensagemDuplicata(s){
   const a = s && s.alertaDuplicata;
   if (!a) return '';
   return String(a.mensagem || (a.rotuloPar ? `Possível duplicidade com ${a.rotuloPar}` : '')).trim();
 }
+
+// ---- Funções puras (testadas em tests/duplicidade-acoes.test.mjs) ----
+// Pares do alerta (proxy novo manda `pares`; o antigo só idPar/rotuloPar/motivos).
+function paresDuplicata(s){
+  const a = s && s.alertaDuplicata;
+  if (!a) return [];
+  if (Array.isArray(a.pares) && a.pares.length) return a.pares.filter(p => p && p.idPar != null && p.idPar !== '');
+  return (a.idPar != null && a.idPar !== '') ? [{ idPar: a.idPar, rotuloPar: a.rotuloPar, motivos: a.motivos || [] }] : [];
+}
+// "Ver Pedido nº 49233" / "Ver Cotação nº 12" / "Ver Solicitação Nº 49196"
+function rotuloVerPar(par){
+  const r = String((par && par.rotuloPar) || '').trim();
+  return r ? `Ver ${r}` : 'Ver card';
+}
+function fmtDataCurta(d){
+  if (!d) return '';
+  const dt = new Date(d);
+  return isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+function quemQuandoDup(x){
+  const partes = [x && x.decididoPorNome ? String(x.decididoPorNome) : '', fmtDataCurta(x && x.decididoEm)].filter(Boolean);
+  return partes.join(', ');
+}
+
+// Espelho de compras-proxy/lib/decisoesDuplicidade.js (chavePar + aplicarDecisoes) — manter alinhado.
+function chaveParDup(idA, idB){
+  const a = idA == null ? '' : String(idA).trim(), b = idB == null ? '' : String(idB).trim();
+  if (!a || !b || a === b) return null;
+  const [x, y] = a < b ? [a, b] : [b, a];
+  return { idA: x, idB: y, chave: x + '\u0000' + y };
+}
+function mensagemAlertaDup(par, extras){
+  const mais = extras > 0 ? ` (e mais ${extras})` : '';
+  const motivos = Array.isArray(par.motivos) && par.motivos.length ? `: ${par.motivos.join(', ')}` : '';
+  const inicio = par.confirmado ? 'Duplicidade confirmada com' : 'Possível duplicidade com';
+  return `${inicio} ${par.rotuloPar}${mais}${motivos}`;
+}
+function aplicarDecisoesDuplicidade(cards, decisoes){
+  const lista = Array.isArray(cards) ? cards : [];
+  const mapa = new Map();
+  (Array.isArray(decisoes) ? decisoes : []).forEach(d => {
+    if (!d || (d.decisao !== 'duplicidade' && d.decisao !== 'diferentes')) return;
+    const par = chaveParDup(d.idA, d.idB);
+    if (par) mapa.set(par.chave, d);
+  });
+  if (!mapa.size) return lista.slice();
+  return lista.map(c => {
+    const al = c && c.alertaDuplicata;
+    if (!al) return c;
+    const id = c.idSolicitacaoCompra;
+    const pares = Array.isArray(al.pares) && al.pares.length
+      ? al.pares
+      : [{ idPar: al.idPar, rotuloPar: al.rotuloPar, motivos: al.motivos }];
+    const restantes = [], diferentes = [];
+    pares.forEach(p => {
+      const par = chaveParDup(id, p.idPar);
+      const d = par && mapa.get(par.chave);
+      if (d && d.decisao === 'diferentes'){
+        diferentes.push({ idPar: p.idPar, rotulo: p.rotuloPar, decididoPorNome: d.decididoPorNome || null, decididoEm: d.decididoEm || null });
+        return;
+      }
+      const copia = { ...p, motivos: Array.isArray(p.motivos) ? p.motivos.slice() : p.motivos };
+      if (d && d.decisao === 'duplicidade'){
+        copia.confirmado = true;
+        copia.decididoPorNome = d.decididoPorNome || null;
+        copia.decididoEm = d.decididoEm || null;
+      }
+      restantes.push(copia);
+    });
+    const out = { ...c };
+    const tocado = diferentes.length > 0 || restantes.some(p => p.confirmado);
+    if (!tocado) return out;
+    out.deteccaoDuplicata = al;
+    if (diferentes.length) out.registroDuplicidade = { diferentes };
+    if (!restantes.length){ out.alertaDuplicata = null; return out; }
+    const principal = restantes[0];
+    out.alertaDuplicata = {
+      ...al,
+      idPar: principal.idPar,
+      rotuloPar: principal.rotuloPar,
+      motivos: principal.motivos,
+      mensagem: mensagemAlertaDup(principal, restantes.length - 1),
+      pares: restantes.map(p => ({ ...p, mensagem: mensagemAlertaDup(p, 0) })),
+      confirmado: restantes.some(p => p.confirmado),
+    };
+    return out;
+  });
+}
+// Card como veio da detecção (sem decisões aplicadas).
+function baseDuplicataCard(s){
+  if (!s || !('deteccaoDuplicata' in s)) return s;
+  const out = { ...s, alertaDuplicata: s.deteccaoDuplicata };
+  delete out.deteccaoDuplicata;
+  delete out.registroDuplicidade;
+  return out;
+}
+// Decisões já embutidas nos cards (confirmados + registros de "diferentes").
+function decisoesDosCards(cards){
+  const mapa = new Map();
+  (cards || []).forEach(s => {
+    if (!s) return;
+    paresDuplicata(s).forEach(p => {
+      if (!p.confirmado) return;
+      const par = chaveParDup(s.idSolicitacaoCompra, p.idPar);
+      if (par) mapa.set(par.chave, { idA: par.idA, idB: par.idB, decisao: 'duplicidade', decididoPorNome: p.decididoPorNome || null, decididoEm: p.decididoEm || null });
+    });
+    ((s.registroDuplicidade && s.registroDuplicidade.diferentes) || []).forEach(r => {
+      const par = chaveParDup(s.idSolicitacaoCompra, r.idPar);
+      if (par) mapa.set(par.chave, { idA: par.idA, idB: par.idB, decisao: 'diferentes', decididoPorNome: r.decididoPorNome || null, decididoEm: r.decididoEm || null });
+    });
+  });
+  return [...mapa.values()];
+}
+// Lista nova de decisões após gravar (decisao) ou desfazer (decisao null) um par.
+function atualizarListaDecisoes(lista, idA, idB, decisao, extra){
+  const par = chaveParDup(idA, idB);
+  if (!par) return (lista || []).slice();
+  const resto = (lista || []).filter(d => { const k = chaveParDup(d.idA, d.idB); return !k || k.chave !== par.chave; });
+  if (!decisao) return resto;
+  return [...resto, { idA: par.idA, idB: par.idB, decisao, ...(extra || {}) }];
+}
+// Pares que o diálogo de decisão mostra: os do alerta + os já marcados como diferentes.
+function paresParaDecisao(s){
+  const out = paresDuplicata(s).map(p => ({ idPar: p.idPar, rotuloPar: p.rotuloPar, motivos: p.motivos || [],
+    estado: p.confirmado ? 'duplicidade' : null, decididoPorNome: p.decididoPorNome || null, decididoEm: p.decididoEm || null }));
+  ((s && s.registroDuplicidade && s.registroDuplicidade.diferentes) || []).forEach(r => {
+    if (out.some(p => String(p.idPar) === String(r.idPar))) return;
+    out.push({ idPar: r.idPar, rotuloPar: r.rotulo, motivos: [], estado: 'diferentes', decididoPorNome: r.decididoPorNome || null, decididoEm: r.decididoEm || null });
+  });
+  return out;
+}
+// Acha o card do Histórico pelo idSolicitacaoCompra (número, "pedido-…", "cotacao-…" ou "…-p…").
+function acharCardHistorico(dados, id){
+  if (id == null || id === '') return null;
+  return (dados || []).find(s => s && String(s.idSolicitacaoCompra) === String(id)) || null;
+}
+const NOMES_FILTRO_HISTORICO = { funcionario:'Solicitante', produto:'Produto', fornecedor:'Fornecedor', numero:'Nº solic./cotação/pedido', setor:'Setor de consumo', soAlerta:'Só com ⚠️' };
+// Quais filtros (chaves de filtrosHistoricoAtuais) escondem o card s. Mesma regra de passaFiltrosHistorico.
+function filtrosQueEscondem(s, f){
+  const bloqueiam = [];
+  const vazio = { filialSigla: f.filialSigla, funcionario:'', produto:'', fornecedor:'', numero:'', setor:'', soAlerta:false };
+  ['funcionario','produto','fornecedor','numero','setor'].forEach(k => {
+    if (f[k] && !passaFiltrosHistorico(s, { ...vazio, [k]: f[k] })) bloqueiam.push(k);
+  });
+  if (f.soAlerta && !cardTemAlertaDuplicata(s)) bloqueiam.push('soAlerta');
+  return bloqueiam;
+}
+// Plano para ir até o par: { ok, alvo, grupo, trocarEtapa, limpar:[chaves], nomesLimpos:[...] } ou { ok:false, mensagem }.
+function planoNavegacaoDup(dados, idAlvo, f, grupoAtual, grupos){
+  const alvo = acharCardHistorico(dados, idAlvo);
+  if (!alvo) return { ok:false, mensagem:'Esse card não está na lista carregada do Histórico (pode estar fora do período ou do escopo atual).' };
+  if (alvo.filialSigla && f.filialSigla && alvo.filialSigla !== f.filialSigla) return { ok:false, mensagem:`Esse card é da filial ${alvo.filialSigla}; troque de filial para vê-lo.` };
+  if (grupos && !grupos.includes(alvo.grupo)) return { ok:false, mensagem:'Esse card não está em nenhuma etapa do Histórico.' };
+  const limpar = filtrosQueEscondem(alvo, f);
+  return { ok:true, alvo, grupo: alvo.grupo, trocarEtapa: alvo.grupo !== grupoAtual, limpar, nomesLimpos: limpar.map(k => NOMES_FILTRO_HISTORICO[k] || k) };
+}
+function avisoFiltrosDesfeitos(nomes){
+  if (!nomes || !nomes.length) return '';
+  const lista = nomes.map(n => `“${n}”`);
+  const txt = lista.length === 1 ? lista[0] : lista.slice(0, -1).join(', ') + ' e ' + lista[lista.length - 1];
+  return lista.length === 1 ? `Filtro ${txt} foi desfeito para mostrar o card.` : `Filtros ${txt} foram desfeitos para mostrar o card.`;
+}
+
+// ---- Balão ----
 let dupBotaoAberto = null;
 function dupPopoverEl(){
   let el = document.getElementById('dupPopover');
@@ -1302,23 +1539,39 @@ function dupPopoverEl(){
     el = document.createElement('div');
     el.id = 'dupPopover';
     el.className = 'dup-popover';
-    el.setAttribute('role', 'tooltip');
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', 'Possível duplicidade');
+    el.tabIndex = -1;
     el.hidden = true;
-    el.addEventListener('click', e => e.stopPropagation());
+    el.addEventListener('click', e => e.stopPropagation()); // clique dentro não fecha nem abre o detalhe
     document.body.appendChild(el);
   }
   return el;
 }
 function fecharAlertaDuplicata(devolverFoco){
   const el = document.getElementById('dupPopover');
-  if (el) el.hidden = true;
+  if (el){ el.hidden = true; el.classList.remove('dup-folha', 'dup-confirmada'); }
   const btn = dupBotaoAberto;
   dupBotaoAberto = null;
   if (btn){
     btn.setAttribute('aria-expanded', 'false');
-    btn.removeAttribute('aria-describedby');
+    btn.removeAttribute('aria-controls');
     if (devolverFoco && document.body.contains(btn)) btn.focus();
   }
+}
+// HTML das ações (balão e detalhe). Todo texto da API passa por esc().
+function htmlAcoesDuplicata(s){
+  const id = String(s.idSolicitacaoCompra);
+  const pares = paresDuplicata(s);
+  const itens = pares.map(p => {
+    const status = p.confirmado
+      ? `<div class="dup-par-status">Duplicidade confirmada${quemQuandoDup(p) ? ' — ' + esc(quemQuandoDup(p)) : ''}</div>` : '';
+    const motivos = (p.motivos || []).length ? `<div class="dup-par-motivos">${esc(p.motivos.join(', '))}</div>` : '';
+    return `<li><strong>${esc(p.rotuloPar || '')}</strong>${status}${motivos}
+      <button type="button" class="dup-acao" data-origem="${esc(id)}" data-alvo="${esc(String(p.idPar))}" onclick="verParDuplicata(this.dataset.origem, this.dataset.alvo)">${esc(rotuloVerPar(p))}</button></li>`;
+  }).join('');
+  return `<ul class="dup-pares">${itens}</ul>
+    <div class="dup-acoes"><button type="button" class="dup-acao dup-acao-confirmar" data-origem="${esc(id)}" onclick="abrirDecisaoDuplicidade(this.dataset.origem)">Confirmar: é duplicidade?</button></div>`;
 }
 function alternarAlertaDuplicata(ev, btn){
   ev.stopPropagation(); // não abre o detalhe do card
@@ -1326,30 +1579,227 @@ function alternarAlertaDuplicata(ev, btn){
   if (dupBotaoAberto === btn){ fecharAlertaDuplicata(); return; }
   fecharAlertaDuplicata();
   const el = dupPopoverEl();
-  el.textContent = btn.getAttribute('data-msg') || '';
+  const s = acharCardHistorico(historicoDados, btn.getAttribute('data-card-id'));
+  const msg = btn.getAttribute('data-msg') || '';
+  el.innerHTML = `<p class="dup-msg">${esc(msg)}</p>` + (s ? htmlAcoesDuplicata(s) : '');
+  el.classList.toggle('dup-confirmada', !!(s && s.alertaDuplicata && s.alertaDuplicata.confirmado));
   el.hidden = false;
   posicionarAlertaDuplicata(el, btn);
   btn.setAttribute('aria-expanded', 'true');
-  btn.setAttribute('aria-describedby', 'dupPopover');
+  btn.setAttribute('aria-controls', 'dupPopover');
   dupBotaoAberto = btn;
+  // ativado pelo teclado (detail 0): leva o foco para dentro do balão
+  if (ev.detail === 0){ const b = el.querySelector('button'); (b || el).focus(); }
 }
-// posiciona abaixo do ícone (ou acima, se não couber), sempre dentro da tela
+// posiciona abaixo do ícone (ou acima, se não couber), sempre dentro da tela;
+// em tela estreita ou se não couber em lugar nenhum, vira folha presa embaixo
 function posicionarAlertaDuplicata(el, btn){
   const r = btn.getBoundingClientRect();
   const margem = 8;
+  el.classList.remove('dup-folha');
   el.style.left = '0px'; el.style.top = '0px';
-  const w = el.offsetWidth, h = el.offsetHeight;
   const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-  let left = Math.min(Math.max(margem, r.right - w), vw - w - margem);
-  let top = r.bottom + 4;
-  if (top + h > vh - margem && r.top - h - 4 >= margem) top = r.top - h - 4;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const cabeEmbaixo = r.bottom + 4 + h <= vh - margem;
+  const cabeEmCima = r.top - h - 4 >= margem;
+  if (vw < 480 || (!cabeEmbaixo && !cabeEmCima)){
+    el.classList.add('dup-folha');
+    el.style.left = ''; el.style.top = '';
+    return;
+  }
+  const left = Math.min(Math.max(margem, r.right - w), vw - w - margem);
+  const top = cabeEmbaixo ? r.bottom + 4 : r.top - h - 4;
   el.style.left = Math.max(margem, left) + 'px';
   el.style.top = Math.max(margem, top) + 'px';
 }
 document.addEventListener('click', () => { if (dupBotaoAberto) fecharAlertaDuplicata(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && dupBotaoAberto) fecharAlertaDuplicata(true); });
-window.addEventListener('scroll', () => { if (dupBotaoAberto) fecharAlertaDuplicata(); }, true);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (dupBotaoAberto){ fecharAlertaDuplicata(true); return; }
+  const dec = document.getElementById('overlayDupDecisao');
+  if (dec && dec.classList.contains('open')) closeOverlay('overlayDupDecisao');
+});
+// rolar a página fecha; rolar dentro do próprio balão (folha no celular) não
+window.addEventListener('scroll', e => {
+  if (!dupBotaoAberto) return;
+  const el = document.getElementById('dupPopover');
+  if (el && e.target instanceof Node && el.contains(e.target)) return;
+  fecharAlertaDuplicata();
+}, true);
 window.addEventListener('resize', () => { if (dupBotaoAberto) posicionarAlertaDuplicata(dupPopoverEl(), dupBotaoAberto); });
+
+// ---- "Ver <par>": navega até o card do par (troca etapa/desfaz filtro se preciso) ----
+let dupVoltar = null; // { grupo, filtros, idOrigem, scrollY } — um nível só
+let dupDestaqueTimer = null;
+function capturarFiltrosHistorico(){
+  return { funcionario: filtroFuncionarioAtual, produto: document.getElementById('filtroProduto').value,
+    fornecedor: document.getElementById('filtroFornecedor').value, numero: filtroNumeroAtual,
+    setor: filtroSetorConsumoAtual, soAlerta: filtroSoAlertaAtual };
+}
+// Põe os filtros do Histórico (variáveis + controles) sem renderizar.
+function definirFiltrosHistorico(v){
+  const fu = document.getElementById('filtroFuncionario'); fu.value = v.funcionario || ''; filtroFuncionarioAtual = fu.value;
+  const pr = document.getElementById('filtroProduto'); pr.value = v.produto || '';
+  filtroProdutoAtual = pr.value.trim().toLowerCase();
+  document.getElementById('btnLimparProduto').classList.toggle('hidden', !filtroProdutoAtual);
+  const fo = document.getElementById('filtroFornecedor'); fo.value = v.fornecedor || '';
+  filtroFornecedorAtual = fo.value.trim().toLowerCase();
+  document.getElementById('btnLimparFornecedor').classList.toggle('hidden', !filtroFornecedorAtual);
+  const nu = document.getElementById('filtroNumero'); nu.value = v.numero || ''; filtroNumeroAtual = nu.value;
+  document.getElementById('btnLimparNumero').classList.toggle('hidden', !filtroNumeroAtual);
+  const se = document.getElementById('filtroSetorConsumo'); se.value = v.setor || ''; filtroSetorConsumoAtual = se.value;
+  filtroSoAlertaAtual = !!v.soAlerta;
+  document.getElementById('filtroSoAlerta').setAttribute('aria-pressed', String(filtroSoAlertaAtual));
+}
+function elCardHistorico(id){
+  const sel = (window.CSS && CSS.escape) ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&');
+  return document.querySelector(`#historicoLista .card[data-card-id="${sel}"]`);
+}
+function rolarAteCard(id, opcoes){
+  const el = elCardHistorico(id);
+  if (!el) return false;
+  const reduzir = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (opcoes && opcoes.scrollY != null) window.scrollTo({ top: opcoes.scrollY, behavior: 'auto' });
+  else el.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block: 'center' });
+  el.focus({ preventScroll: true });
+  document.querySelectorAll('#historicoLista .card.dup-destaque').forEach(c => c.classList.remove('dup-destaque'));
+  el.classList.add('dup-destaque');
+  clearTimeout(dupDestaqueTimer);
+  dupDestaqueTimer = setTimeout(() => { el.classList.remove('dup-destaque'); }, 3000);
+  return true;
+}
+function mostrarBarraVoltar(aviso){
+  document.getElementById('dupVoltarAviso').textContent = aviso || 'Mostrando o card do par.';
+  document.getElementById('dupVoltarBar').hidden = false;
+}
+function esconderBarraVoltar(){
+  document.getElementById('dupVoltarBar').hidden = true;
+  dupVoltar = null;
+}
+function verParDuplicata(idOrigem, idAlvo){
+  fecharAlertaDuplicata();
+  if (currentTab !== 'historico'){ showToast('Abra a aba Histórico para ver o card do par.', true); return; }
+  const plano = planoNavegacaoDup(historicoDados, idAlvo, filtrosHistoricoAtuais(), currentGrupoHistorico, GRUPOS_HISTORICO);
+  if (!plano.ok){ showToast(plano.mensagem, true); return; }
+  document.getElementById('overlayHistDetalhe').classList.remove('open');
+  dupVoltar = { grupo: currentGrupoHistorico, filtros: capturarFiltrosHistorico(), idOrigem: String(idOrigem), scrollY: window.scrollY };
+  if (plano.limpar.length){
+    const atual = capturarFiltrosHistorico();
+    plano.limpar.forEach(k => { atual[k] = k === 'soAlerta' ? false : ''; });
+    definirFiltrosHistorico(atual);
+  }
+  if (plano.trocarEtapa) setGrupoHistorico(plano.grupo); else renderHistorico();
+  mostrarBarraVoltar(avisoFiltrosDesfeitos(plano.nomesLimpos) || `Mostrando ${tituloPorGrupo(plano.alvo)}.`);
+  requestAnimationFrame(() => {
+    if (!rolarAteCard(plano.alvo.idSolicitacaoCompra)) showToast('Não foi possível mostrar o card do par.', true);
+  });
+}
+function voltarCardAnterior(){
+  const v = dupVoltar;
+  esconderBarraVoltar();
+  if (!v || currentTab !== 'historico') return;
+  definirFiltrosHistorico(v.filtros);
+  if (currentGrupoHistorico !== v.grupo) setGrupoHistorico(v.grupo); else renderHistorico();
+  requestAnimationFrame(() => {
+    if (!rolarAteCard(v.idOrigem, { scrollY: v.scrollY })) window.scrollTo({ top: v.scrollY, behavior: 'auto' });
+  });
+}
+
+// ---- "Confirmar": diálogo com "É duplicidade" / "São pedidos diferentes" / Desfazer ----
+let dupDecisaoAtual = null; // { idCard, pares }
+function abrirDecisaoDuplicidade(idCard){
+  fecharAlertaDuplicata();
+  const s = acharCardHistorico(historicoDados, idCard);
+  if (!s){ showToast('Card não encontrado no Histórico carregado.', true); return; }
+  const pares = paresParaDecisao(s);
+  if (!pares.length){ showToast('Esse card não tem mais alerta de duplicidade.'); return; }
+  dupDecisaoAtual = { idCard: String(s.idSolicitacaoCompra), pares };
+  const estadoTxt = p => p.estado === 'duplicidade' ? `Já confirmada como duplicidade${quemQuandoDup(p) ? ' (' + quemQuandoDup(p) + ')' : ''}`
+    : p.estado === 'diferentes' ? `Já marcada como pedidos diferentes${quemQuandoDup(p) ? ' (' + quemQuandoDup(p) + ')' : ''}` : '';
+  const lista = pares.map((p, i) => `<li><label>
+      <input type="radio" name="dupParEscolhido" value="${i}"${i === 0 ? ' checked' : ''} onchange="atualizarBotoesDecisaoDup()">
+      <span><strong>${esc(p.rotuloPar || '')}</strong>${p.motivos.length ? `<span class="dup-par-motivos" style="display:block;">${esc(p.motivos.join(', '))}</span>` : ''}${estadoTxt(p) ? `<span class="dup-par-status" style="display:block;">${esc(estadoTxt(p))}</span>` : ''}</span>
+    </label></li>`).join('');
+  document.getElementById('dupDecisaoCorpo').innerHTML =
+    `<p style="margin:0;">${esc(tituloPorGrupo(s))} pode ser duplicidade de:</p>`
+    + `<ul class="dup-decisao-pares">${lista}</ul>`
+    + `<p class="muted" style="margin:0 0 12px;">${pares.length > 1 ? 'Escolha o par e decida. ' : ''}A decisão vale para todos os usuários.</p>`;
+  const erro = document.getElementById('dupDecisaoErro'); erro.hidden = true; erro.textContent = '';
+  atualizarBotoesDecisaoDup();
+  document.getElementById('overlayDupDecisao').classList.add('open');
+  setTimeout(() => { const b = document.getElementById('dupDecisaoSim'); if (b) b.focus(); }, 0);
+}
+function parEscolhidoDup(){
+  if (!dupDecisaoAtual) return null;
+  const r = document.querySelector('input[name="dupParEscolhido"]:checked');
+  return dupDecisaoAtual.pares[r ? Number(r.value) : 0] || null;
+}
+function atualizarBotoesDecisaoDup(){
+  const p = parEscolhidoDup();
+  document.getElementById('dupDecisaoDesfazer').hidden = !(p && p.estado);
+}
+function mensagemErroDecisaoDup(e){
+  if (e && (e.codigo === 'TABELA_AUSENTE' || e.status === 503))
+    return 'Ainda não dá para gravar: a gravação das decisões depende de uma configuração no servidor que ainda não foi feita. Nada foi salvo. O botão “Ver” continua funcionando.';
+  if (e && e.status === 401) return 'Sua sessão expirou. Entre de novo para decidir.';
+  return 'Não foi possível gravar agora. Nada foi salvo; tente de novo.';
+}
+// Grava (PUT) ou desfaz (DELETE) e reaplica as decisões nos cards locais (sem recarregar o período).
+async function gravarDecisaoDuplicidade(idCard, idPar, decisao){
+  const par = chaveParDup(idCard, idPar);
+  if (!par) throw new Error('Par inválido');
+  let extra = {};
+  if (decisao){
+    const r = await api('/gsb/duplicidade-decisoes', { method:'PUT', body: JSON.stringify({ idA: par.idA, idB: par.idB, decisao }) });
+    const d = (r && r.decisao) || {};
+    extra = { decididoPorNome: d.decididoPorNome || (currentUser && currentUser.nome) || null, decididoEm: d.decididoEm || new Date().toISOString() };
+  } else {
+    await api(`/gsb/duplicidade-decisoes?idA=${encodeURIComponent(par.idA)}&idB=${encodeURIComponent(par.idB)}`, { method:'DELETE' });
+  }
+  const lista = atualizarListaDecisoes(decisoesDosCards(historicoDados), par.idA, par.idB, decisao, extra);
+  historicoDados = aplicarDecisoesDuplicidade(historicoDados.map(baseDuplicataCard), lista);
+  renderHistorico();
+  const det = document.getElementById('overlayHistDetalhe');
+  if (det.classList.contains('open') && det.dataset.cardId){
+    const s = acharCardHistorico(historicoDados, det.dataset.cardId);
+    if (s) exibirDetalheCard(s);
+  }
+}
+async function decidirDuplicidade(decisao){
+  const p = parEscolhidoDup();
+  if (!p || !dupDecisaoAtual) return;
+  const botoes = document.querySelectorAll('#overlayDupDecisao .dup-decisao-botoes button');
+  botoes.forEach(b => b.disabled = true);
+  const erro = document.getElementById('dupDecisaoErro');
+  erro.hidden = true;
+  try{
+    await gravarDecisaoDuplicidade(dupDecisaoAtual.idCard, p.idPar, decisao);
+    closeOverlay('overlayDupDecisao');
+    showToast(decisao === 'duplicidade' ? 'Duplicidade confirmada.' : decisao === 'diferentes' ? 'Marcado como pedidos diferentes.' : 'Decisão desfeita.');
+  }catch(e){
+    erro.textContent = mensagemErroDecisaoDup(e);
+    erro.hidden = false;
+  }finally{
+    botoes.forEach(b => b.disabled = false);
+  }
+}
+// "Desfazer" direto do registro discreto ("São pedidos diferentes") no card / detalhe.
+async function desfazerDiferentesDup(ev, btn){
+  ev.stopPropagation(); // não abre o detalhe do card
+  btn.disabled = true;
+  try{
+    await gravarDecisaoDuplicidade(btn.dataset.origem, btn.dataset.alvo, null);
+    showToast('Decisão desfeita.');
+  }catch(e){
+    btn.disabled = false;
+    showToast(mensagemErroDecisaoDup(e), true);
+  }
+}
+function htmlRegistroDiferentes(s){
+  const regs = (s.registroDuplicidade && s.registroDuplicidade.diferentes) || [];
+  return regs.map(r => `<div class="dup-registro">✓ Diferente de ${esc(r.rotulo || '')}${quemQuandoDup(r) ? ' — ' + esc(quemQuandoDup(r)) : ''}
+    <button type="button" data-origem="${esc(String(s.idSolicitacaoCompra))}" data-alvo="${esc(String(r.idPar))}" onclick="desfazerDiferentesDup(event, this)" aria-label="Desfazer: ${esc(r.rotulo || '')} é diferente">Desfazer</button></div>`).join('');
+}
 
 function renderHistorico(){
   const lista = document.getElementById('historicoLista');
@@ -1394,10 +1844,16 @@ function renderHistorico(){
     const linhas = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
       .map(l => `<div class="muted" style="margin-top:2px;">${l}</div>`).join('');
     // Possível duplicidade: só exibe o que o proxy mandou (alertaDuplicata); a detecção é no proxy.
+    // O balão traz "Ver <par>" e "Confirmar"; confirmado = ⚠️ com borda/fundo vermelhos + linha de texto.
     const msgDup = mensagemDuplicata(s);
+    const dupConfirmada = !!(msgDup && s.alertaDuplicata.confirmado);
     const botaoDup = msgDup
-      ? `<button type="button" class="dup-alerta-btn" aria-label="${esc(msgDup)}" aria-expanded="false" aria-haspopup="true" data-msg="${esc(msgDup)}" onclick="alternarAlertaDuplicata(event, this)">⚠️</button>`
+      ? `<button type="button" class="dup-alerta-btn" aria-label="${esc(msgDup)}" aria-expanded="false" aria-haspopup="dialog" data-card-id="${esc(String(s.idSolicitacaoCompra))}"${dupConfirmada ? ' data-confirmado="1"' : ''} data-msg="${esc(msgDup)}" onclick="alternarAlertaDuplicata(event, this)">⚠️</button>`
       : '';
+    const linhaDupConfirmada = dupConfirmada
+      ? `<div class="dup-linha-confirmada">${esc(paresDuplicata(s).filter(p => p.confirmado).map(p => 'Duplicidade confirmada com ' + p.rotuloPar).join(' · '))}</div>`
+      : '';
+    const registroDup = htmlRegistroDiferentes(s);
 
     const barraEntrega = s.grupo === 'pedido_aprovado_aberto' ? (() => {
       const pct = percentualEntrega(s);
@@ -1413,7 +1869,7 @@ function renderHistorico(){
     })() : '';
 
     return `
-      <div class="card ${corClass}" style="cursor:pointer;" onclick="abrirDetalheHistorico('${s.idSolicitacaoCompra}')">
+      <div class="card ${corClass}" style="cursor:pointer;" data-card-id="${esc(String(s.idSolicitacaoCompra))}" tabindex="-1" onclick="abrirDetalheHistorico('${s.idSolicitacaoCompra}')">
         <div class="top-row">
           <div class="hist-card-info">
             <div class="hist-card-titulo-linha">
@@ -1421,6 +1877,7 @@ function renderHistorico(){
               ${botaoDup}
             </div>
             ${linhas}
+            ${linhaDupConfirmada}${registroDup}
           </div>
           <span class="muted hist-card-qtd">${s.itens.length} ${s.itens.length===1?'item':'itens'} ›</span>
         </div>
@@ -1670,11 +2127,14 @@ function exibirDetalheCard(s, modoForcado){
   // Etapas de pedido: mesmo título do card ("Pedido nº 123 — destinos", se houver).
   const titulo = GRUPOS_PEDIDO_HISTORICO.includes(s.grupo) ? tituloPedidoComDestinos(s) : tituloPorGrupo(s);
   document.getElementById('histDetalheTitulo').textContent = titulo;
+  document.getElementById('overlayHistDetalhe').dataset.cardId = String(s.idSolicitacaoCompra);
   fecharAlertaDuplicata();
   const msgDup = mensagemDuplicata(s);
+  const dupConfirmada = !!(msgDup && s.alertaDuplicata.confirmado);
   document.getElementById('histDetalheSub').innerHTML = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
     .map(l => `<div>${l}</div>`).join('')
-    + (msgDup ? `<div class="dup-alerta-detalhe" role="note">⚠️ ${esc(msgDup)}</div>` : '');
+    + (msgDup ? `<div class="dup-alerta-detalhe${dupConfirmada ? ' dup-confirmada' : ''}" role="note"><p class="dup-msg">⚠️ ${esc(msgDup)}</p>${htmlAcoesDuplicata(s)}</div>` : '')
+    + htmlRegistroDiferentes(s);
 
   const estagiosPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'];
   const temCotacaoAssociada = s.itens.some(it => (it.propostasCotacao || []).length > 0);
@@ -1777,6 +2237,7 @@ function abrirAdmin(){
 
 function setTab(tab){
   currentTab = tab;
+  if (tab !== 'historico') esconderBarraVoltar();
   document.querySelectorAll('#tabsMain .tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
   document.getElementById('listItems').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   document.getElementById('historicoView').classList.toggle('hidden', tab !== 'historico');
