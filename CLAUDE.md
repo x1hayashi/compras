@@ -61,6 +61,17 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   grupo “Duplicidade confirmada” e “movido” seguem o filtro) e em `filtrosQueEscondem` / `NOMES_FILTRO_HISTORICO`
   (o “Ver” desfaz só ele se esconder o alvo; “Voltar” restaura). Não confundir com o Destino da nova solicitação
   nem com o filtro de Setor de consumo. Testado em `tests/filtro-destino.test.mjs`.
+- **Vínculo Lançadas ↔ GSB** — nas Lançadas (`render()` → `htmlVinculoGsbDoCard`), admin vê o bloco
+  **“🔗 Possível solicitação GSB”** com até 3 candidatas do proxy (`/gsb/vinculo-candidatas`, uma busca por carga em
+  `garantirCandidatasVinculo`; erro/`carregando` → sem bloco, tenta na próxima renderização): “GSB nº · data ·
+  solicitante · pontuação”, itens que bateram e os botões **“É a mesma solicitação”** (`confirmarVinculoGsb`),
+  **“Não é”** (`descartarCandidataGsb`; some com `descarteDisponivel:false` e aparece a nota “Descartar candidatas
+  ficará disponível em breve”) e **“Ver no Histórico”** (`verVinculoNoHistorico`: ajusta o período, limpa filtros,
+  põe o nº em `#filtroNumero` e reusa `planoNavegacaoDup`/destaque/“← Voltar”, que volta à aba de origem).
+  Vinculado (inclusive nº digitado à mão em “Marcar como lançada”): “✅ GSB nº X” + “Ver no Histórico” e, só admin,
+  **“Desfazer vínculo”**. Não-admin nunca vê candidatas nem botões de gravar. Tudo gravado no proxy, nunca em
+  localStorage. No Histórico, cards com `vinculoApp` mostram “📱 Pedido do app nº …” (card e detalhe,
+  `htmlLinhaVinculoApp`; só exibição). Testado em `tests/vinculo-gsb.test.mjs`.
 - **9 etapas de status do Histórico** (`GRUPOS_HISTORICO`, com `data-grupo` e `stepBadge-…`):
   aberto, aprovada_sem_cotacao, em_cotacao, cotacao_aprovada, pedido_aberto,
   pedido_aprovado_aberto, pedido_aguardando_pagamento, pedido_aguardando_cartao,

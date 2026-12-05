@@ -153,6 +153,18 @@
   .dup-movido{display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:0 0 12px; padding:6px 8px 6px 12px; border:1px dashed #fecaca; border-radius:12px; background:var(--card); font-size:13px; color:var(--muted-strong); overflow-wrap:anywhere;}
   .dup-movido-texto{flex:1 1 200px; min-width:0;}
   .dup-movido .dup-acao{flex:0 0 auto;}
+  /* vínculo com o GSB (Lançadas) e linha "Pedido do app" (Histórico) */
+  .vinc-gsb{margin-top:10px; padding:10px 12px; border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:10px; font-size:13px; overflow-wrap:anywhere;}
+  .vinc-gsb-ok{border-left-color:var(--lancada);}
+  .vinc-gsb-titulo{font-weight:600; margin-bottom:4px;}
+  .vinc-gsb-cand{padding:8px 0; border-top:1px dashed var(--border);}
+  .vinc-gsb-titulo + .vinc-gsb-cand{border-top:none;}
+  .vinc-gsb-itens{margin:4px 0; padding-left:18px; color:var(--muted-strong);}
+  .vinc-gsb-acoes{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;}
+  .vinc-gsb-acoes .vinc-btn{min-height:44px; width:auto;}
+  .vinc-gsb-nota{margin:6px 0 0; font-size:12px; color:var(--muted);}
+  .vinc-app-linha{margin-top:4px; font-size:12px; color:var(--muted-strong); overflow-wrap:anywhere;}
+  @media (max-width:480px){ .vinc-gsb-acoes{flex-direction:column;} .vinc-gsb-acoes .vinc-btn{width:100%;} }
   /* card alvo do "Ver": destaque por ~3s */
   .card.dup-destaque{outline:3px solid var(--accent); outline-offset:2px; box-shadow:0 0 0 7px rgba(37,99,235,.22); transition:box-shadow .3s, outline-color .3s;}
   .card[data-card-id]:focus{outline:3px solid var(--focus); outline-offset:2px;}
@@ -1217,6 +1229,7 @@ function atualizarListaFuncionarios(){
 async function carregarSolicitacoes(){
   try{
     solicitacoes = await api('/solicitacoes' + (escopoMeus() ? '?meus=1' : '?meus=0'));
+    invalidarCandidatasVinculo();
     atualizarListaFuncionarios();
     render();
   }catch(e){ showToast(e.message, true); }
@@ -2023,6 +2036,7 @@ function verParDuplicata(idOrigem, idAlvo){
 function voltarCardAnterior(){
   const v = dupVoltar;
   esconderBarraVoltar();
+  if (v && v.aba){ voltarParaAbaVinculo(v); return; }
   if (!v || currentTab !== 'historico') return;
   definirFiltrosHistorico(v.filtros);
   if (currentGrupoHistorico !== v.grupo) setGrupoHistorico(v.grupo); else renderHistorico();
@@ -2206,7 +2220,7 @@ function renderHistorico(){
               ${botaoDup}
             </div>
             ${linhas}
-            ${linhaDupConfirmada}${registroDup}
+            ${linhaDupConfirmada}${registroDup}${htmlLinhaVinculoApp(s)}
           </div>
           <span class="muted hist-card-qtd">${s.itens.length} ${s.itens.length===1?'item':'itens'} ›</span>
         </div>
@@ -2478,7 +2492,8 @@ function exibirDetalheCard(s, modoForcado){
   document.getElementById('histDetalheSub').innerHTML = [linhaSolic, linhaCota, linhaPed].filter(Boolean)
     .map(l => `<div>${l}</div>`).join('')
     + (msgDup ? `<div class="dup-alerta-detalhe${dupConfirmada ? ' dup-confirmada' : ''}" role="note"><p class="dup-msg">⚠️ ${esc(msgDup)}</p>${htmlAcoesDuplicata(s)}</div>` : '')
-    + htmlRegistroDiferentes(s);
+    + htmlRegistroDiferentes(s)
+    + htmlLinhaVinculoApp(s);
 
   const estagiosPedido = ['pedido_aberto','pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'];
   const temCotacaoAssociada = s.itens.some(it => (it.propostasCotacao || []).length > 0);
@@ -2590,7 +2605,7 @@ function setTab(tab){
   document.getElementById('adminView').classList.toggle('hidden', tab !== 'admin');
   document.getElementById('fabAdd').classList.toggle('hidden', tab === 'admin' || tab === 'historico');
   if (tab === 'admin') carregarAdmin();
-  else if (tab === 'historico') carregarHistorico();
+  else if (tab === 'historico') return carregarHistorico();
   else render();
 }
 
@@ -2608,6 +2623,7 @@ function render(){
     const destinoOk = cardPassaDestino(s, filtroDestinoAtual);
     return statusOk && filialOk && funcOk && produtoOk && destinoOk;
   });
+  if (currentTab === 'lancada') garantirCandidatasVinculo();
   const container = document.getElementById('listItems');
   if (!filtradas.length){
     container.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação aqui.</p>`;
@@ -2637,7 +2653,7 @@ function render(){
          </div>`
       : (s.status === 'pendente' ? `<div style="margin-top:10px;"><button class="btn-danger btn-sm" onclick="cancelar(${s.id})">Cancelar</button></div>` : '');
     return `
-      <div class="card">
+      <div class="card" data-app-id="${esc(String(s.id))}">
         <div class="top-row">
           <div>
             <strong>${s.filial_nome || ('Filial '+s.id_filial)}</strong>
@@ -2654,6 +2670,7 @@ function render(){
         <div style="margin-top:10px;">${itensHtml}</div>
         <div style="margin-top:10px;"><button class="btn-ghost btn-sm" onclick="gerarPdfSolicitacao(${s.id})">📄 Gerar PDF</button></div>
         ${acoes}
+        ${htmlVinculoGsbDoCard(s)}
       </div>`;
   }).join('');
 }
@@ -2736,6 +2753,192 @@ async function cancelar(id){
     showToast('Cancelada');
     await carregarSolicitacoes();
   }catch(e){ showToast(e.message, true); }
+}
+
+// ── VÍNCULO COM O GSB (Lançadas) ─────────────────────────────
+// O proxy propõe candidatas (produto parecido + qtd exata + data próxima + mesma filial) e grava o
+// vínculo/descarte (/gsb/vinculo-…). Nada fica no localStorage. Textos do GSB sempre com esc().
+let candidatasVinculo = { filial:null, porApp:null, descarteDisponivel:true, buscando:false };
+function invalidarCandidatasVinculo(){ candidatasVinculo = { filial:null, porApp:null, descarteDisponivel:true, buscando:false }; }
+// Busca uma vez por carga (admin + aba Lançadas). Erro/503/carregando → tenta na próxima renderização, sem toast.
+async function garantirCandidatasVinculo(){
+  if (!currentUser || !currentUser.admin || currentTab !== 'lancada') return;
+  const c = candidatasVinculo;
+  if (c.buscando || (c.porApp && c.filial === currentFilialSigla)) return;
+  c.buscando = true;
+  const filial = currentFilialSigla;
+  try{
+    const r = await api('/gsb/vinculo-candidatas?filial=' + encodeURIComponent(filial || ''));
+    c.buscando = false;
+    if (candidatasVinculo !== c || !r || r.carregando) return;
+    c.filial = filial; c.porApp = r.candidatas || {}; c.descarteDisponivel = r.descarteDisponivel !== false;
+    if (currentTab === 'lancada') render();
+  }catch(e){ c.buscando = false; }
+}
+function temVinculoGsb(s){
+  return !!(String(s && s.numero_solicitacao_gsb != null ? s.numero_solicitacao_gsb : '').trim()
+    || String(s && s.id_solicitacao_compra_gsb != null ? s.id_solicitacao_compra_gsb : '').trim());
+}
+// Qual bloco mostrar no card das Lançadas: 'vinculado' | 'candidatas' | 'nenhum'.
+function estadoVinculoGsb(s, ctx){
+  if (!s || s.status !== 'lançada') return { tipo:'nenhum' };
+  const admin = !!(ctx && ctx.admin);
+  if (temVinculoGsb(s)) return { tipo:'vinculado', numero: String(s.numero_solicitacao_gsb || s.id_solicitacao_compra_gsb).trim(),
+    idGsb: s.id_solicitacao_compra_gsb != null ? String(s.id_solicitacao_compra_gsb) : '', podeDesfazer: admin };
+  const lista = Array.isArray(ctx && ctx.candidatas) ? ctx.candidatas.slice(0, 3) : [];
+  if (!admin || !lista.length) return { tipo:'nenhum' };
+  return { tipo:'candidatas', candidatas: lista, podeDescartar: !(ctx && ctx.descarteDisponivel === false) };
+}
+// "2026-11-10…" ou "10/11/2026" → "2026-11-10" ('' se inválida)
+function isoDataGsb(d){
+  const s = String(d == null ? '' : d).trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+function fmtDataGsb(d){
+  const iso = isoDataGsb(d);
+  return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '';
+}
+function somarDiasIso(iso, dias){
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+// Período do Histórico que cobre a data da solicitação GSB (sem data: últimos 90 dias).
+function periodoParaVinculo(dataIso, inicio, fim, hojeIso){
+  if (!dataIso) return { inicio: somarDiasIso(hojeIso, -90), fim: hojeIso };
+  if (inicio && fim && inicio <= dataIso && dataIso <= fim) return { inicio, fim };
+  return { inicio: somarDiasIso(dataIso, -7), fim: dataIso > hojeIso ? dataIso : hojeIso };
+}
+function idBaseGsb(id){ return String(id == null ? '' : id).trim().replace(/-p.*$/, ''); }
+// Card do Histórico da solicitação GSB (id base; sem id, nº + filial). Prefere a etapa atual, senão a mais adiantada.
+function acharCardVinculoHistorico(dados, alvo, grupoAtual, grupos){
+  const id = idBaseGsb(alvo && alvo.idSolicitacaoCompra);
+  const num = String((alvo && alvo.numeroSolicitacao) || '').trim();
+  const achados = (dados || []).filter(s => {
+    if (!s || /^(pedido|cotacao)-/.test(String(s.idSolicitacaoCompra))) return false;
+    if (id) return idBaseGsb(s.idSolicitacaoCompra) === id;
+    return !!num && String(s.numeroSolicitacao || '').trim() === num
+      && (!s.filialSigla || !alvo.filialSigla || s.filialSigla === alvo.filialSigla);
+  });
+  if (!achados.length) return null;
+  const etapa = s => s.grupoExibicao || s.grupo;
+  return achados.find(s => etapa(s) === grupoAtual)
+    || achados.slice().sort((a, b) => (grupos || []).indexOf(etapa(b)) - (grupos || []).indexOf(etapa(a)))[0];
+}
+function htmlBotaoVerVinculo(idApp, idGsb, numero, data){
+  return `<button type="button" class="btn-ghost btn-sm vinc-btn" data-app="${esc(idApp)}" data-gsb="${esc(idGsb)}" data-num="${esc(numero)}" data-data="${esc(data || '')}" onclick="verVinculoNoHistorico(this)">Ver no Histórico</button>`;
+}
+// HTML do bloco do card das Lançadas conforme o estado (estadoVinculoGsb).
+function htmlBlocoVinculoGsb(s, est){
+  if (!est || est.tipo === 'nenhum') return '';
+  const idApp = String(s.id);
+  if (est.tipo === 'vinculado'){
+    return `<div class="vinc-gsb vinc-gsb-ok"><div class="vinc-gsb-titulo">✅ GSB nº ${esc(est.numero)}</div>
+      <div class="vinc-gsb-acoes">${htmlBotaoVerVinculo(idApp, est.idGsb, est.numero, '')}${est.podeDesfazer
+        ? `<button type="button" class="btn-danger btn-sm vinc-btn" data-app="${esc(idApp)}" onclick="desfazerVinculoGsb(this)">Desfazer vínculo</button>` : ''}</div></div>`;
+  }
+  const cands = est.candidatas.map(c => {
+    const resumo = [`<strong>GSB nº ${esc(c.numeroSolicitacao)}</strong>`, esc(fmtDataGsb(c.dataSolicitacao)), esc(c.solicitante || ''),
+      `pontuação ${esc(c.pontuacao)}%`].filter(Boolean).join(' · ');
+    const itens = (c.itens || []).map(it => `<li>${esc(it.produtoApp)} ↔ ${esc(it.produtoGsb)} — ${esc(it.quantidade)}${it.unidade ? ' ' + esc(it.unidade) : ''}</li>`).join('');
+    const dados = `data-app="${esc(idApp)}" data-gsb="${esc(c.idSolicitacaoCompra)}" data-num="${esc(c.numeroSolicitacao)}"`;
+    return `<div class="vinc-gsb-cand"><div class="vinc-gsb-resumo">${resumo}</div>${itens ? `<ul class="vinc-gsb-itens">${itens}</ul>` : ''}
+      <div class="vinc-gsb-acoes">
+        <button type="button" class="btn-primary btn-sm vinc-btn" ${dados} onclick="confirmarVinculoGsb(this)">É a mesma solicitação</button>
+        ${est.podeDescartar ? `<button type="button" class="btn-ghost btn-sm vinc-btn" ${dados} onclick="descartarCandidataGsb(this)">Não é</button>` : ''}
+        ${htmlBotaoVerVinculo(idApp, c.idSolicitacaoCompra, c.numeroSolicitacao, c.dataSolicitacao)}
+      </div></div>`;
+  }).join('');
+  return `<div class="vinc-gsb" role="group" aria-label="Possível solicitação GSB"><div class="vinc-gsb-titulo">🔗 Possível solicitação GSB</div>${cands}${est.podeDescartar ? ''
+    : '<p class="vinc-gsb-nota">Descartar candidatas ficará disponível em breve</p>'}</div>`;
+}
+function htmlVinculoGsbDoCard(s){
+  const c = candidatasVinculo;
+  const porApp = c.porApp && c.filial === currentFilialSigla ? c.porApp : {};
+  return htmlBlocoVinculoGsb(s, estadoVinculoGsb(s, { admin: !!(currentUser && currentUser.admin),
+    candidatas: porApp[String(s.id)] || [], descarteDisponivel: c.descarteDisponivel }));
+}
+// Linha discreta no card/detalhe do Histórico quando o proxy marcou `vinculoApp`.
+function htmlLinhaVinculoApp(s){
+  const v = s && s.vinculoApp;
+  if (!v || v.numeroApp == null || v.numeroApp === '') return '';
+  return `<div class="vinc-app-linha">📱 Pedido do app nº ${esc(v.numeroApp)}${v.solicitanteApp ? ' · ' + esc(v.solicitanteApp) : ''}</div>`;
+}
+async function acaoVinculoGsb(btn, fn){
+  const botoes = btn.closest('.vinc-gsb') ? btn.closest('.vinc-gsb').querySelectorAll('button') : [btn];
+  botoes.forEach(b => { b.disabled = true; });
+  try{ await fn(); }
+  catch(e){
+    if (e && e.codigo === 'TABELA_AUSENTE') candidatasVinculo.descarteDisponivel = false;
+    showToast((e && e.message) || 'Erro', true);
+  }
+  invalidarCandidatasVinculo();
+  await carregarSolicitacoes();
+}
+function confirmarVinculoGsb(btn){
+  const d = btn.dataset;
+  return acaoVinculoGsb(btn, async () => {
+    await api('/gsb/vinculo-solicitacao', { method:'PUT', body: JSON.stringify({ idApp: d.app, idSolicitacaoCompra: d.gsb, numeroSolicitacao: d.num }) });
+    showToast(`Vinculado ao GSB nº ${d.num}`);
+  });
+}
+function descartarCandidataGsb(btn){
+  const d = btn.dataset;
+  return acaoVinculoGsb(btn, async () => {
+    await api('/gsb/vinculo-descarte', { method:'PUT', body: JSON.stringify({ idApp: d.app, idSolicitacaoCompra: d.gsb }) });
+    showToast(`GSB nº ${d.num} descartado para este pedido`);
+  });
+}
+function desfazerVinculoGsb(btn){
+  if (!confirm('Desfazer o vínculo deste pedido com o GSB?')) return;
+  const d = btn.dataset;
+  return acaoVinculoGsb(btn, async () => {
+    await api('/gsb/vinculo-solicitacao?idApp=' + encodeURIComponent(d.app), { method:'DELETE', body: JSON.stringify({ idApp: d.app }) });
+    showToast('Vínculo desfeito');
+  });
+}
+// "Ver no Histórico": período que cobre a data, filtros limpos + nº GSB, etapa certa, rola e destaca.
+// Reusa a navegação do "Ver …" da duplicidade; "← Voltar" retorna à aba e ao card de origem.
+async function verVinculoNoHistorico(btn){
+  const d = btn.dataset;
+  const alvo = { idSolicitacaoCompra: d.gsb || '', numeroSolicitacao: d.num || '', filialSigla: currentFilialSigla };
+  const ini = document.getElementById('histDataInicio'), fim = document.getElementById('histDataFim');
+  const voltar = { aba: currentTab, idApp: String(d.app || ''), scrollY: window.scrollY, filtros: capturarFiltrosHistorico(),
+    periodo: { inicio: ini.value, fim: fim.value } };
+  inicializarDatasHistorico();
+  const hoje = new Date();
+  const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+  const per = periodoParaVinculo(isoDataGsb(d.data), ini.value, fim.value, hojeIso);
+  ini.value = per.inicio; fim.value = per.fim;
+  definirFiltrosHistorico({ numero: String(alvo.numeroSolicitacao).replace(/\D/g, '') });
+  await setTab('historico');
+  const dados = historicoExibicao();
+  const card = acharCardVinculoHistorico(dados, alvo, currentGrupoHistorico, GRUPOS_HISTORICO);
+  const plano = card && planoNavegacaoDup(dados, card.idSolicitacaoCompra, filtrosHistoricoAtuais(), currentGrupoHistorico, GRUPOS_HISTORICO);
+  if (!plano || !plano.ok){ showToast('Não achei essa solicitação no Histórico do período', true); return; }
+  if (plano.limpar.length){
+    const atual = capturarFiltrosHistorico();
+    plano.limpar.forEach(k => { atual[k] = k === 'soAlerta' ? false : ''; });
+    definirFiltrosHistorico(atual);
+  }
+  if (plano.trocarEtapa) setGrupoHistorico(plano.grupo); else renderHistorico();
+  dupVoltar = voltar;
+  mostrarBarraVoltar(`Mostrando ${tituloPorGrupo(plano.alvo)} (GSB nº ${alvo.numeroSolicitacao}).`);
+  requestAnimationFrame(() => {
+    if (!rolarAteCard(plano.alvo.idSolicitacaoCompra)) showToast('Não achei essa solicitação no Histórico do período', true);
+  });
+}
+function voltarParaAbaVinculo(v){
+  definirFiltrosHistorico(v.filtros);
+  if (v.periodo){ document.getElementById('histDataInicio').value = v.periodo.inicio || ''; document.getElementById('histDataFim').value = v.periodo.fim || ''; }
+  setTab(v.aba);
+  requestAnimationFrame(() => {
+    const sel = (window.CSS && CSS.escape) ? CSS.escape(v.idApp) : v.idApp;
+    const el = document.querySelector(`#listItems .card[data-app-id="${sel}"]`);
+    if (el) el.scrollIntoView({ block:'center' }); else window.scrollTo({ top: v.scrollY, behavior:'auto' });
+  });
 }
 
 // ── NOVA SOLICITAÇÃO ──────────────────────────────────────

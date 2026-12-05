@@ -77,6 +77,13 @@ export function recursosFaltando(src){
   for (const g of grupos || []){
     if (!GRUPOS_ESSENCIAIS.includes(g) && !temId(src, `stepBadge-${g}`)) falta.push(`etapa ${g}: #stepBadge-${g}`);
   }
+  // vínculo Lançadas ↔ GSB (candidatas, confirmar, Ver no Histórico, desfazer) e linha no Histórico
+  if (!/🔗 Possível solicitação GSB/.test(src)) falta.push('vínculo GSB: bloco “Possível solicitação GSB”');
+  if (!/onclick\s*=\s*["']confirmarVinculoGsb\(this\)["'][^>]*>É a mesma solicitação</.test(src)) falta.push('vínculo GSB: botão “É a mesma solicitação”');
+  if (!/onclick\s*=\s*["']verVinculoNoHistorico\(this\)["'][^>]*>Ver no Histórico</.test(src)) falta.push('vínculo GSB: botão “Ver no Histórico”');
+  if (!/onclick\s*=\s*["']desfazerVinculoGsb\(this\)["'][^>]*>Desfazer vínculo</.test(src)) falta.push('vínculo GSB: botão “Desfazer vínculo”');
+  if (!/\$\{htmlVinculoGsbDoCard\(s\)\}/.test(src)) falta.push('vínculo GSB: render() não mostra o bloco');
+  if (!/📱 Pedido do app nº/.test(src) || conta(src, /(?<!function )htmlLinhaVinculoApp\(s\)/) < 2) falta.push('vínculo GSB: linha “Pedido do app nº” no Histórico');
   return falta;
 }
 
@@ -170,4 +177,13 @@ test('sem a etapa pedido_aguardando_cartao (passo, badge ou chave) é denunciado
 test('nova chave em GRUPOS_HISTORICO sem passo na tela é denunciada', () => {
   const f = recursosFaltando(html.replace(/(const\s+GRUPOS_HISTORICO\s*=\s*\[[^\]]*)\]/, "$1,'nova_etapa']"));
   assert.deepEqual(f, ['etapa nova_etapa: #stepBadge-nova_etapa']);
+});
+
+test('sem o vínculo com o GSB é denunciado', () => {
+  assert.deepEqual(recursosFaltando(html.replace(/🔗 Possível solicitação GSB/g, 'x')), ['vínculo GSB: bloco “Possível solicitação GSB”']);
+  assert.deepEqual(recursosFaltando(html.replace(/>É a mesma solicitação</g, '><')), ['vínculo GSB: botão “É a mesma solicitação”']);
+  assert.deepEqual(recursosFaltando(html.replace(/verVinculoNoHistorico/g, 'x')), ['vínculo GSB: botão “Ver no Histórico”']);
+  assert.deepEqual(recursosFaltando(html.replace(/>Desfazer vínculo</g, '><')), ['vínculo GSB: botão “Desfazer vínculo”']);
+  assert.deepEqual(recursosFaltando(html.replace(/\$\{htmlVinculoGsbDoCard\(s\)\}/g, '')), ['vínculo GSB: render() não mostra o bloco']);
+  assert.deepEqual(recursosFaltando(html.replace(/📱 Pedido do app nº/g, 'x')), ['vínculo GSB: linha “Pedido do app nº” no Histórico']);
 });
