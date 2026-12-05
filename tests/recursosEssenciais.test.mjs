@@ -1,0 +1,119 @@
+// Trava contra perda de recursos (ex.: commit 9a62ce8 gravou cópia antiga e apagou coisas).
+// Lê os arquivos do repo — são os mesmos que o GitHub Pages serve (não há build). Sem rede.
+// Rodar: node --test tests/*.test.mjs
+// Se precisar MESMO retirar um item, atualize esta lista e o CLAUDE.md no mesmo commit.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+
+const raiz = new URL('../', import.meta.url);
+const html = readFileSync(new URL('index.html', raiz), 'utf8');
+
+export const GRUPOS_ESSENCIAIS = ['aberto','aprovada_sem_cotacao','em_cotacao','cotacao_aprovada','pedido_aberto',
+  'pedido_aprovado_aberto','pedido_aguardando_pagamento','pedido_aguardando_cartao','pedido_aprovado_concluido'];
+
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const conta = (src, re) => (src.match(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g')) || []).length;
+const temId = (src, id) => new RegExp(`\\bid\\s*=\\s*["']${esc(id)}["']`).test(src);
+
+function gruposDoHistorico(src){
+  const m = src.match(/const\s+GRUPOS_HISTORICO\s*=\s*\[([^\]]*)\]/);
+  if (!m) return null;
+  return [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]);
+}
+
+// Devolve a lista (texto curto) do que falta em index.html. Vazia = tudo certo.
+export function recursosFaltando(src){
+  const falta = [];
+  // 📦 Estoque: tela de filial + ao lado do badge de filial
+  const links = conta(src, /<a\b[^>]*\bhref\s*=\s*["']estoque\.html["'][^>]*>[^<]*Estoque[^<]*<\/a>/);
+  if (links < 2) falta.push(`link 📦 Estoque (estoque.html): ${links} de 2`);
+  // filtro "Só com ⚠️"
+  if (!temId(src, 'boxFiltroSoAlerta')) falta.push('filtro Só com ⚠️: #boxFiltroSoAlerta');
+  if (!temId(src, 'filtroSoAlerta')) falta.push('filtro Só com ⚠️: #filtroSoAlerta');
+  if (!/Só com ⚠️/.test(src)) falta.push('filtro Só com ⚠️: texto do botão');
+  if (!/function\s+alternarFiltroSoAlerta\s*\(/.test(src)) falta.push('filtro Só com ⚠️: alternarFiltroSoAlerta()');
+  // matriz de cotação: uma coluna por proposta
+  if (!/function\s+montarColunasPropostas\s*\(/.test(src)) falta.push('matriz por proposta: function montarColunasPropostas');
+  else if (conta(src, /\bmontarColunasPropostas\s*\(/) < 2) falta.push('matriz por proposta: montarColunasPropostas não é usada');
+  // alerta de duplicidade
+  if (!/function\s+mensagemDuplicata\s*\(/.test(src)) falta.push('alerta de duplicidade: function mensagemDuplicata');
+  if (!/\.alertaDuplicata\b/.test(src)) falta.push('alerta de duplicidade: leitura de alertaDuplicata');
+  if (!/class\s*=\s*["']dup-alerta-btn["'][^`]*>⚠️</.test(src)) falta.push('alerta de duplicidade: ícone ⚠️ no card');
+  // 9 etapas do Histórico
+  const grupos = gruposDoHistorico(src);
+  if (!grupos) falta.push('etapas: const GRUPOS_HISTORICO');
+  for (const g of GRUPOS_ESSENCIAIS){
+    if (grupos && !grupos.includes(g)) falta.push(`etapa ${g}: GRUPOS_HISTORICO`);
+    if (!new RegExp(`\\bdata-grupo\\s*=\\s*["']${esc(g)}["']`).test(src)) falta.push(`etapa ${g}: data-grupo`);
+    if (!temId(src, `stepBadge-${g}`)) falta.push(`etapa ${g}: #stepBadge-${g}`);
+  }
+  // toda chave de GRUPOS_HISTORICO precisa ter seu passo na tela
+  for (const g of grupos || []){
+    if (!GRUPOS_ESSENCIAIS.includes(g) && !temId(src, `stepBadge-${g}`)) falta.push(`etapa ${g}: #stepBadge-${g}`);
+  }
+  return falta;
+}
+
+test('index.html tem todos os recursos essenciais', () => {
+  assert.deepEqual(recursosFaltando(html), []);
+});
+
+test('GRUPOS_HISTORICO tem exatamente as 9 etapas, na ordem', () => {
+  assert.deepEqual(gruposDoHistorico(html), GRUPOS_ESSENCIAIS);
+});
+
+test('estoque.html existe no repo (arquivo servido pelo Pages)', () => {
+  const u = new URL('estoque.html', raiz);
+  assert.ok(existsSync(u), 'estoque.html não encontrado na raiz');
+  assert.match(readFileSync(u, 'utf8'), /<html[\s>]/i);
+});
+
+// ── a checagem denuncia fontes incompletos (strings locais; o index.html real não é alterado) ──
+const remover = (src, trecho) => {
+  assert.ok(src.includes(trecho), `trecho de teste não encontrado: ${trecho.slice(0, 60)}`);
+  return src.split(trecho).join('');
+};
+
+test('fonte vazio denuncia tudo', () => {
+  const f = recursosFaltando('');
+  assert.ok(f.length >= 5 + GRUPOS_ESSENCIAIS.length * 2);
+});
+
+test('sem os links de Estoque é denunciado (inclusive se sobrar só um)', () => {
+  const semUm = html.replace(/<a\b[^>]*href="estoque\.html"[^>]*>[^<]*<\/a>/, '');
+  assert.deepEqual(recursosFaltando(semUm), ['link 📦 Estoque (estoque.html): 1 de 2']);
+  const semNenhum = html.replace(/<a\b[^>]*href="estoque\.html"[^>]*>[^<]*<\/a>/g, '');
+  assert.deepEqual(recursosFaltando(semNenhum), ['link 📦 Estoque (estoque.html): 0 de 2']);
+});
+
+test('sem o filtro Só com ⚠️ é denunciado', () => {
+  const f = recursosFaltando(html.replace(/id="boxFiltroSoAlerta"/g, '').replace(/id="filtroSoAlerta"/g, ''));
+  assert.deepEqual(f, ['filtro Só com ⚠️: #boxFiltroSoAlerta', 'filtro Só com ⚠️: #filtroSoAlerta']);
+});
+
+test('sem montarColunasPropostas (matriz por fornecedor antiga) é denunciado', () => {
+  const f = recursosFaltando(html.replace(/montarColunasPropostas/g, 'montarColunasFornecedores'));
+  assert.deepEqual(f, ['matriz por proposta: function montarColunasPropostas']);
+});
+
+test('sem o alerta de duplicidade é denunciado', () => {
+  const f = recursosFaltando(html.replace(/mensagemDuplicata/g, 'x').replace(/\.alertaDuplicata\b/g, '.x').replace(/dup-alerta-btn/g, 'x'));
+  assert.deepEqual(f, ['alerta de duplicidade: function mensagemDuplicata', 'alerta de duplicidade: leitura de alertaDuplicata',
+    'alerta de duplicidade: ícone ⚠️ no card']);
+});
+
+test('sem a etapa pedido_aguardando_cartao (passo, badge ou chave) é denunciado', () => {
+  const ini = html.indexOf('<div class="step step-amarelo" data-grupo="pedido_aguardando_cartao"');
+  const fim = html.indexOf('<div class="step step-verde" data-grupo="pedido_aprovado_concluido"');
+  assert.ok(ini > 0 && fim > ini);
+  const semPasso = html.slice(0, ini) + html.slice(fim);
+  assert.deepEqual(recursosFaltando(semPasso), ['etapa pedido_aguardando_cartao: data-grupo', 'etapa pedido_aguardando_cartao: #stepBadge-pedido_aguardando_cartao']);
+  const semChave = remover(html, "'pedido_aguardando_cartao',");
+  assert.deepEqual(recursosFaltando(semChave), ['etapa pedido_aguardando_cartao: GRUPOS_HISTORICO']);
+});
+
+test('nova chave em GRUPOS_HISTORICO sem passo na tela é denunciada', () => {
+  const f = recursosFaltando(html.replace(/(const\s+GRUPOS_HISTORICO\s*=\s*\[[^\]]*)\]/, "$1,'nova_etapa']"));
+  assert.deepEqual(f, ['etapa nova_etapa: #stepBadge-nova_etapa']);
+});
