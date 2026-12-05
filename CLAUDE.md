@@ -51,16 +51,22 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   `fornecedorCotacao`. Sem data/fornecedor vai sempre no fim; desempate pelo id. O grupo “Duplicidade
   confirmada” é posicionado pelo card mais adiantado (`ordenarBlocosHistorico`). Só exibição.
   Testado em `tests/ordenacao-cards.test.mjs`.
-- **Filtro Destino** — seletor `#filtroDestino` (“Destino”, `#boxFiltroDestino`, ao lado do “Ordenar cards” no
-  `.filtros-grid`, alvo 44px): “Todos” + destinos distintos dos cards **carregados** da filial (`listarDestinos`, ordem
-  alfabética pt-BR). Fonte: `solicitacoes` (`destino_nome`) em Pendentes/Lançadas/Canceladas; `historicoDados`
-  (`destinosPedido` separado por “,” e `itens[].destino` separado por “;”) nas 9 etapas do Histórico. O card passa
-  se **algum** destino dele for o escolhido (`cardPassaDestino`: apara espaços, ignora maiúsculas); sem destino some
-  quando há destino escolhido. Fica no aparelho em `localStorage['compras_filtro_destino']` ('' / inválido → Todos);
-  valor salvo fora da lista atual continua selecionado. Entra em `passaFiltrosHistorico` (badges, “Só com ⚠️”,
-  grupo “Duplicidade confirmada” e “movido” seguem o filtro) e em `filtrosQueEscondem` / `NOMES_FILTRO_HISTORICO`
-  (o “Ver” desfaz só ele se esconder o alvo; “Voltar” restaura). Não confundir com o Destino da nova solicitação
-  nem com o filtro de Setor de consumo. Testado em `tests/filtro-destino.test.mjs`.
+- **Filtro Destino** — campo de texto **com autocompletar** `#filtroDestino` (“Destino”, `#boxFiltroDestino`, ao lado do
+  “Ordenar cards” no `.filtros-grid`, alvo 44px; **não é seletor**): `<input role="combobox">` + lista `#filtroDestinoSugestoes`
+  (`role="listbox"`, `.suggestions.sugestoes-filtro`, z-index acima dos cards) + ✕ `#btnLimparDestino` (= “Todos”; some com
+  o campo vazio). Sugestões = destinos distintos dos cards **carregados** da filial (`listarDestinos`, ordem alfabética
+  pt-BR) filtrados por `sugerirDestinos(lista, texto)`. Fonte: `solicitacoes` (`destino_nome`) em
+  Pendentes/Lançadas/Canceladas; `historicoDados` (`destinosPedido` separado por “,” e `itens[].destino` separado por “;”)
+  nas 9 etapas do Histórico. Clique ou teclado (↑/↓ circular via `proximoIndiceSugestao`, Enter escolhe, Escape fecha e,
+  com a lista fechada, limpa; Tab/blur/clique fora fecham; `aria-expanded`/`aria-activedescendant`). **Regra única
+  “contém”** (`cardPassaDestino`, `normalizarBuscaDestino`: apara espaços, sem maiúsculas, sem acentos via NFD): vazio =
+  Todos; com texto, o card passa se **algum** destino dele **contém** o texto (“sede” → “Sede” e “Galpão Sede”; “sao” →
+  “São Pedro”); escolher sugestão só preenche o campo com o nome; sem destino some quando há texto. Fica no aparelho em
+  `localStorage['compras_filtro_destino']` ('' / inválido → Todos; ao abrir, o texto volta ao campo). Entra em
+  `passaFiltrosHistorico` (badges, “Só com ⚠️”, grupo “Duplicidade confirmada” e “movido” seguem o filtro) e em
+  `filtrosQueEscondem` / `NOMES_FILTRO_HISTORICO` (o “Ver” desfaz só ele se esconder o alvo; “Voltar” restaura). Não
+  confundir com o Destino da nova solicitação (`#novoDestinoBusca` / `#destinoSugestoes`) nem com o filtro de Setor de
+  consumo. Testado em `tests/filtro-destino.test.mjs`.
 - **Vínculo Lançadas ↔ GSB** — nas Lançadas (`render()` → `htmlVinculoGsbDoCard`), admin vê o bloco
   **“🔗 Possível solicitação GSB”** com até 3 candidatas do proxy (`/gsb/vinculo-candidatas`, uma busca por carga em
   `garantirCandidatasVinculo`; erro/`carregando` → sem bloco, tenta na próxima renderização): “GSB nº · data ·

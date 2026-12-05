@@ -60,7 +60,10 @@ export function recursosFaltando(src){
   if (!/ordenarCards\(filtradas, ordemCardsAtual\)/.test(src)) falta.push('ordenação dos cards: render() não ordena');
   if (!/ordenarBlocosHistorico\(blocosHistorico\(/.test(src)) falta.push('ordenação dos cards: renderHistorico() não ordena');
   // filtro Destino (Pendentes/Lançadas/Canceladas e Histórico)
-  if (!temId(src, 'filtroDestino')) falta.push('filtro Destino: seletor #filtroDestino');
+  if (!temId(src, 'filtroDestino')) falta.push('filtro Destino: campo #filtroDestino');
+  else if (!/<input id="filtroDestino"[^>]*role="combobox"/.test(src)) falta.push('filtro Destino: #filtroDestino não é campo com autocompletar');
+  if (!temId(src, 'filtroDestinoSugestoes')) falta.push('filtro Destino: lista de sugestões #filtroDestinoSugestoes');
+  if (!/function\s+sugerirDestinos\s*\(/.test(src)) falta.push('filtro Destino: function sugerirDestinos');
   if (!/['"]compras_filtro_destino['"]/.test(src)) falta.push('filtro Destino: chave compras_filtro_destino');
   if (!/function\s+cardPassaDestino\s*\(/.test(src)) falta.push('filtro Destino: function cardPassaDestino');
   if (!/cardPassaDestino\(s, filtroDestinoAtual\)/.test(src)) falta.push('filtro Destino: render() não filtra');
@@ -156,8 +159,14 @@ test('sem o agrupamento “Duplicidade confirmada” é denunciado', () => {
 });
 
 test('sem o filtro Destino é denunciado', () => {
-  const semSeletor = recursosFaltando(html.replace(/id="filtroDestino"/g, ''));
-  assert.deepEqual(semSeletor, ['filtro Destino: seletor #filtroDestino']);
+  const semCampo = recursosFaltando(html.replace(/id="filtroDestino"/g, ''));
+  assert.deepEqual(semCampo, ['filtro Destino: campo #filtroDestino']);
+  const virouSelect = recursosFaltando(html.replace(/<input id="filtroDestino"[^>]*>/, '<select id="filtroDestino"></select>'));
+  assert.deepEqual(virouSelect, ['filtro Destino: #filtroDestino não é campo com autocompletar']);
+  const semLista = recursosFaltando(html.replace(/id="filtroDestinoSugestoes"/g, ''));
+  assert.deepEqual(semLista, ['filtro Destino: lista de sugestões #filtroDestinoSugestoes']);
+  const semSugerir = recursosFaltando(html.replace(/function sugerirDestinos\(/g, 'function x('));
+  assert.deepEqual(semSugerir, ['filtro Destino: function sugerirDestinos']);
   const semFiltro = recursosFaltando(html.replace(/cardPassaDestino/g, 'x'));
   assert.deepEqual(semFiltro, ['filtro Destino: function cardPassaDestino', 'filtro Destino: render() não filtra', 'filtro Destino: Histórico não filtra']);
   const semChave = recursosFaltando(html.replace(/'compras_filtro_destino'/g, "'x'"));

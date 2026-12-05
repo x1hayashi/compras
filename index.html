@@ -196,7 +196,11 @@
   /* toggle "Só com ⚠️" no .filtros-grid: mesma altura dos inputs, ativo = estilo do .segmento */
   .filtro-toggle{width:100%; min-height:44px; padding:11px 12px; background:#fff; color:var(--muted-strong); border:1px solid var(--border); font-size:15px; font-weight:600; text-align:left;}
   .select-ordem{min-height:44px;}
-  .select-destino{min-height:44px;}
+  .input-destino{min-height:44px;}
+  /* sugestões do filtro Destino: abaixo do campo, acima dos cards; cabe na tela do celular */
+  .sugestoes-filtro{top:100%; left:0; margin-top:2px; z-index:30; max-height:min(264px, 50vh); overscroll-behavior:contain;}
+  .sugestoes-filtro .suggestion{min-height:44px; box-sizing:border-box; align-items:center; overflow-wrap:anywhere; border-left:3px solid transparent;}
+  .sugestoes-filtro .suggestion[aria-selected="true"]{background:#eff6ff; border-left-color:var(--accent);}
   .filtro-toggle[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff;}
   .periodo-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;}
   .periodo-acoes{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
@@ -447,9 +451,9 @@
       </div>
       <div id="boxFiltroDestino">
         <label for="filtroDestino" style="margin:0 0 4px;">Destino</label>
-        <select id="filtroDestino" class="select-destino" onchange="onFiltroDestinoChange()">
-          <option value="">Todos</option>
-        </select>
+        <input id="filtroDestino" class="input-destino" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="filtroDestinoSugestoes" autocomplete="off" placeholder="Todos (digite para buscar)" oninput="onFiltroDestinoInput()" onfocus="abrirSugestoesFiltroDestino()" onblur="onFiltroDestinoBlur(event)" onkeydown="onFiltroDestinoKeydown(event)" style="padding-right:36px;">
+        <button id="btnLimparDestino" type="button" onclick="limparFiltroDestino()" class="hidden btn-limpar" title="Limpar destino" aria-label="Limpar destino">✕</button>
+        <div id="filtroDestinoSugestoes" class="suggestions sugestoes-filtro hidden" role="listbox" aria-label="Destinos"></div>
       </div>
       <div id="boxFiltroSoAlerta" class="hidden">
         <label id="lblFiltroSoAlerta" style="margin:0 0 4px;">Possível duplicidade</label>
@@ -1791,11 +1795,28 @@ function listarDestinos(cards){
   (cards || []).forEach(c => destinosDoCard(c).forEach(d => { const k = chaveDestino(d); if (!porChave.has(k)) porChave.set(k, d); }));
   return Array.from(porChave.values()).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity:'base' }) || a.localeCompare(b, 'pt-BR'));
 }
-// Destino vazio = Todos. Senão o card passa se ALGUM destino dele for o escolhido; sem destino não passa.
+// Texto para busca: chaveDestino + sem acentos (NFD). "São Pedro" → "sao pedro".
+function normalizarBuscaDestino(t){
+  return chaveDestino(t).normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+// Regra única do filtro ("contém"): vazio = Todos; com texto, o card passa se ALGUM destino dele
+// contém o texto (sem diferença de maiúscula/acento, qualquer parte do nome); sem destino não passa.
 function cardPassaDestino(s, destino){
-  const k = chaveDestino(destino);
-  if (!k) return true;
-  return destinosDoCard(s).some(d => chaveDestino(d) === k);
+  const q = normalizarBuscaDestino(destino);
+  if (!q) return true;
+  return destinosDoCard(s).some(d => normalizarBuscaDestino(d).includes(q));
+}
+// Sugestões do campo: destinos da lista que contêm o texto (mesma regra do filtro); vazio = todos.
+function sugerirDestinos(lista, texto){
+  const q = normalizarBuscaDestino(texto);
+  return (lista || []).filter(d => !q || normalizarBuscaDestino(d).includes(q));
+}
+// Setas: ↓ vai para o próximo (do último volta ao 1º), ↑ para o anterior (do 1º/nenhum vai ao último).
+function proximoIndiceSugestao(atual, total, tecla){
+  if (!total) return -1;
+  if (tecla === 'ArrowDown') return atual < 0 || atual >= total - 1 ? 0 : atual + 1;
+  if (tecla === 'ArrowUp') return atual <= 0 ? total - 1 : atual - 1;
+  return atual;
 }
 // Valor do filtro: texto (aparado) ou '' (Todos) para inválido/ausente.
 function normalizarFiltroDestino(v){
@@ -1804,45 +1825,111 @@ function normalizarFiltroDestino(v){
 function lerFiltroDestinoSalvo(storage){
   try{ return normalizarFiltroDestino(storage ? storage.getItem(CHAVE_FILTRO_DESTINO) : ''); }catch(e){ return ''; }
 }
-// Opções do seletor (sem o "Todos") e o valor a selecionar. Se o escolhido não está na lista atual,
-// entra como opção extra para não perder o filtro ao trocar de aba; se está com outra grafia, usa a da lista.
-function opcoesFiltroDestino(destinos, atual){
-  const lista = (destinos || []).slice();
-  const v = normalizarFiltroDestino(atual);
-  if (!v) return { opcoes: lista, valor: '' };
-  const igual = lista.find(d => chaveDestino(d) === chaveDestino(v));
-  if (igual) return { opcoes: lista, valor: igual };
-  lista.push(v);
-  lista.sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity:'base' }) || a.localeCompare(b, 'pt-BR'));
-  return { opcoes: lista, valor: v };
-}
+// ---- Campo Destino com autocompletar (combobox + listbox) ----
+let destinosFiltroDisponiveis = []; // listarDestinos dos cards carregados (render/renderHistorico)
+let sugestoesFiltroDestino = [], sugestaoFiltroDestinoAtiva = -1;
 function atualizarOpcoesFiltroDestino(cards){
-  const sel = document.getElementById('filtroDestino');
-  if (!sel) return;
-  const { opcoes, valor } = opcoesFiltroDestino(listarDestinos(cards), filtroDestinoAtual);
-  const html = '<option value="">Todos</option>' + opcoes.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-  if (sel.dataset.opcoes !== html){ sel.innerHTML = html; sel.dataset.opcoes = html; }
-  sel.value = valor;
-  filtroDestinoAtual = valor;
+  destinosFiltroDisponiveis = listarDestinos(cards);
+  const box = document.getElementById('filtroDestinoSugestoes');
+  if (box && !box.classList.contains('hidden')) abrirSugestoesFiltroDestino();
 }
-// Põe o valor no estado, no seletor (criando a opção se faltar) e no aparelho; não renderiza.
+function renderSugestoesFiltroDestino(){
+  const inp = document.getElementById('filtroDestino'), box = document.getElementById('filtroDestinoSugestoes');
+  if (!inp || !box) return;
+  const aberto = sugestoesFiltroDestino.length > 0;
+  box.innerHTML = sugestoesFiltroDestino.map((d, i) =>
+    `<div class="suggestion" role="option" id="filtroDestinoOpc-${i}" aria-selected="${i === sugestaoFiltroDestinoAtiva}" onmousedown="event.preventDefault()" onclick="escolherSugestaoFiltroDestino(${i})"><span>${esc(d)}</span></div>`).join('');
+  box.classList.toggle('hidden', !aberto);
+  inp.setAttribute('aria-expanded', String(aberto));
+  if (aberto && sugestaoFiltroDestinoAtiva >= 0){
+    inp.setAttribute('aria-activedescendant', 'filtroDestinoOpc-' + sugestaoFiltroDestinoAtiva);
+    const el = document.getElementById('filtroDestinoOpc-' + sugestaoFiltroDestinoAtiva);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block:'nearest' });
+  } else inp.removeAttribute('aria-activedescendant');
+}
+function abrirSugestoesFiltroDestino(){
+  const inp = document.getElementById('filtroDestino');
+  if (!inp) return;
+  sugestoesFiltroDestino = sugerirDestinos(destinosFiltroDisponiveis, inp.value);
+  if (sugestaoFiltroDestinoAtiva >= sugestoesFiltroDestino.length) sugestaoFiltroDestinoAtiva = -1;
+  renderSugestoesFiltroDestino();
+}
+function fecharSugestoesFiltroDestino(){
+  sugestoesFiltroDestino = []; sugestaoFiltroDestinoAtiva = -1;
+  renderSugestoesFiltroDestino();
+}
+// Põe o valor no estado, no campo, no ✕ e no aparelho; não renderiza.
 function definirFiltroDestino(v){
   filtroDestinoAtual = normalizarFiltroDestino(v);
   try{ localStorage.setItem(CHAVE_FILTRO_DESTINO, filtroDestinoAtual); }catch(e){}
-  const sel = document.getElementById('filtroDestino');
-  if (!sel) return;
-  if (filtroDestinoAtual && !Array.from(sel.options).some(o => o.value === filtroDestinoAtual)){
-    const o = document.createElement('option'); o.value = o.textContent = filtroDestinoAtual; sel.appendChild(o);
-    delete sel.dataset.opcoes;
-  }
-  sel.value = filtroDestinoAtual;
+  const inp = document.getElementById('filtroDestino');
+  if (!inp) return;
+  // enquanto digita não mexe no texto (não come o espaço do fim); de fora (Ver/Voltar/limpar) atualiza
+  if (normalizarFiltroDestino(inp.value) !== filtroDestinoAtual) inp.value = filtroDestinoAtual;
+  const btn = document.getElementById('btnLimparDestino');
+  if (btn) btn.classList.toggle('hidden', !inp.value);
 }
-function onFiltroDestinoChange(){
-  definirFiltroDestino(document.getElementById('filtroDestino').value);
+function aplicarFiltroDestino(v){
+  definirFiltroDestino(v);
   if (currentTab === 'historico') renderHistorico();
   else if (currentTab !== 'admin') render();
 }
-// Ao abrir o app: valor salvo (inválido/ausente → Todos).
+function onFiltroDestinoInput(){
+  sugestaoFiltroDestinoAtiva = -1;
+  aplicarFiltroDestino(document.getElementById('filtroDestino').value);
+  abrirSugestoesFiltroDestino();
+}
+// Escolher uma sugestão só preenche o campo com o nome; o filtro é o mesmo "contém".
+function escolherSugestaoFiltroDestino(i){
+  const d = sugestoesFiltroDestino[i];
+  if (d == null) return;
+  const inp = document.getElementById('filtroDestino');
+  inp.value = d;
+  fecharSugestoesFiltroDestino();
+  aplicarFiltroDestino(d);
+  inp.focus();
+}
+// ✕ = "Todos": esvazia o campo, fecha as sugestões e tira o filtro.
+function limparFiltroDestino(){
+  const inp = document.getElementById('filtroDestino');
+  inp.value = '';
+  fecharSugestoesFiltroDestino();
+  aplicarFiltroDestino('');
+  inp.focus();
+  fecharSugestoesFiltroDestino(); // o focus reabre a lista; o ✕ deixa fechada
+}
+function onFiltroDestinoKeydown(e){
+  const aberto = sugestoesFiltroDestino.length > 0;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    if (!aberto) abrirSugestoesFiltroDestino();
+    sugestaoFiltroDestinoAtiva = proximoIndiceSugestao(sugestaoFiltroDestinoAtiva, sugestoesFiltroDestino.length, e.key);
+    renderSugestoesFiltroDestino();
+  } else if (e.key === 'Enter'){
+    if (!aberto) return;
+    e.preventDefault();
+    if (sugestaoFiltroDestinoAtiva >= 0) escolherSugestaoFiltroDestino(sugestaoFiltroDestinoAtiva);
+    else fecharSugestoesFiltroDestino();
+  } else if (e.key === 'Escape'){
+    // 1º Escape fecha a lista; com a lista fechada, limpa o campo
+    if (aberto){ e.preventDefault(); e.stopPropagation(); fecharSugestoesFiltroDestino(); }
+    else if (e.target.value){ e.preventDefault(); e.stopPropagation(); limparFiltroDestino(); }
+  } else if (e.key === 'Tab'){
+    fecharSugestoesFiltroDestino();
+  }
+}
+function onFiltroDestinoBlur(e){
+  const box = document.getElementById('boxFiltroDestino');
+  if (!(e.relatedTarget && box && box.contains(e.relatedTarget))) fecharSugestoesFiltroDestino();
+}
+// clique/toque fora do campo fecha a lista
+document.addEventListener('click', e => {
+  if (!sugestoesFiltroDestino.length) return;
+  const box = document.getElementById('boxFiltroDestino');
+  if (box && e.target instanceof Node && box.contains(e.target)) return;
+  fecharSugestoesFiltroDestino();
+});
+// Ao abrir o app: valor salvo (inválido/ausente → Todos) volta para o campo.
 function restaurarFiltroDestino(){
   definirFiltroDestino(lerFiltroDestinoSalvo((() => { try{ return localStorage; }catch(e){ return null; } })()));
 }
