@@ -25,7 +25,13 @@ const nomes = ['esc','num','normalizar','textoBusca','parseIsoLocal','diasDesde'
   'chaveFilialProduto','aplicarConsumoPorFilial','precisaConsumoFilial','garantirConsumoFilial','fonteConsumoDosItens',
   'textoLegendaConsumo','textoBaseConsumo','somarLinhas','agregarPorFilial','tituloCobertura','subCabecalhoConsumo',
   'posicaoCobertura','estadoCobertura','ehCritico','contarCriticos','htmlCobertura','htmlRotuloLocal','resumoFiltros',
-  'mensagemVazio','mensagemErroCarga'];
+  'mensagemVazio','mensagemErroCarga',
+  // grupos de produtos equivalentes
+  'cabecalhoCsv','linhaCsv','gerarCsvGrupos','indexarGrupos','unidadesDoGrupo','grupoEhInsumo','grupoMisturaInsumo',
+  'somarGrupo','agruparLinhas','marcarGrupoEquiv','filtrarItensComGrupos','linhaParaEstado','aplicarFiltrosComGrupos',
+  'agruparDeHash','hashComGrupos','validarNomeGrupo','validarSelecaoGrupo','estadoRecursoGrupos','mensagemErroGrupos',
+  'produtosDoEstoque','buscarProdutosParaGrupo','iconeGrupo','htmlSeloGrupo','textoUnidadesDiferentes','htmlSubGrupo',
+  'celulaGrupo','htmlNomeGrupo'];
 function extrairConst(nome){
   const ini = html.indexOf(`const ${nome} =`);
   assert.ok(ini >= 0, `const ${nome} não encontrada`);
@@ -614,4 +620,314 @@ test('marcação do redesenho: landmarks, estados, toggles e atalho de crítico'
   assert.match(html, /if \(e\.status === 401\)\{ mostrar\('login'\); return; \}/);
   assert.doesNotMatch(html, /<script[^>]+src=/);                                // sem dependência nova
   assert.equal((html.match(/https:\/\/fonts\.googleapis\.com\/css2/g) || []).length, 1);
+});
+
+// ═════════════ GRUPOS DE PRODUTOS EQUIVALENTES ═════════════
+// Dados fictícios: duas marcas de fungicida (DEFENSIVOS = insumo, LT) em duas filiais; um grupo com unidades
+// diferentes; um grupo que mistura insumo e não-insumo.
+const fung = (o) => it({ idGrupo: 2, grupo: 'DEFENSIVOS', unidade: 'LT', custoMedio: 10, ...o });
+const GI = [
+  fung({ idProduto: 101, produto: 'FUNGICIDA BRAVO 500', idLocal: 10, saldo: 20, valor: 200, consumo: 0, consumoFilial: 365 }),   // HGO
+  fung({ idProduto: 101, produto: 'FUNGICIDA BRAVO 500', idLocal: 11, local: 'OFICINA', saldo: 10, valor: 100, consumo: 0, consumoFilial: 365 }), // HGO, outro local
+  fung({ idProduto: 102, produto: 'DACONIL 720', idLocal: 10, saldo: 0, valor: 0, consumo: 0, consumoFilial: 730 }),               // HGO, sem saldo
+  fung({ idProduto: 102, produto: 'DACONIL 720', filial: 2, filialSigla: 'HBA', idLocal: 20, local: 'ALMOX BA', saldo: 50, valor: 600, consumo: 0, consumoFilial: 0 }),
+  it({ idProduto: 201, produto: 'LUVA NITRILICA M', idGrupo: 5, grupo: 'EPI', unidade: 'UN', saldo: 100, valor: 300, consumo: 0, consumoFilial: 120 }),
+  it({ idProduto: 202, produto: 'LUVA NITRILICA CX', idGrupo: 5, grupo: 'EPI', unidade: 'CX', saldo: 4, valor: 80, consumo: 0, consumoFilial: 2 }),
+  it({ idProduto: 301, produto: 'ADJUVANTE X', idGrupo: 18, grupo: 'OUTROS INSUMOS AGRICOLAS', unidade: 'LT', saldo: 5, valor: 50, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 302, produto: 'DETERGENTE Y', idGrupo: 9, grupo: 'MATERIAIS DE OFICINA', unidade: 'lt ', saldo: 5, valor: 25, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 401, produto: 'GRAXA SOLTA', saldo: 3, valor: 30 }),
+];
+const GRUPOS = [
+  { id: 1, nome: 'Fungicida clorotalonil', produtos: [101, 102] },
+  { id: 2, nome: 'Luva nitrílica', produtos: [201, '202'] },
+  { id: 3, nome: 'Mistura', produtos: [301, 302] },
+  { id: 4, nome: 'Só um presente', produtos: [401, 999] },
+];
+const IDX = () => F.indexarGrupos(GRUPOS, GI);
+const fg = (o = {}) => filtro({ saldo: false, ...o });
+
+test('grupos: indexarGrupos só ativa grupo com 2+ produtos presentes; ignora lixo', () => {
+  const idx = IDX();
+  assert.equal(idx.nAtivos, 3);
+  assert.equal(idx.porProduto.get(101).nome, 'Fungicida clorotalonil');
+  assert.equal(idx.porProduto.get(202).id, 2);          // id em texto vira número
+  assert.equal(idx.porId.get(4).ativo, false);          // 999 não está no estoque
+  assert.deepEqual(plain(idx.porId.get(4).presentes), [401]);
+  const lixo = F.indexarGrupos([null, { id: 'x' }, { id: 9, nome: '  ', produtos: 'a' }, { id: 9, nome: 'dup' }], GI);
+  assert.equal(lixo.porId.size, 1); assert.equal(lixo.porId.get(9).nome, 'Grupo 9');
+  assert.equal(F.indexarGrupos(undefined, undefined).porId.size, 0);
+});
+
+test('grupos: modo filial soma saldo/valor/consumo por filial; cobertura do grupo e base anual (todos insumos)', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg(), 'filial', REF, IDX(), true);
+  const hgo = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1 && l.filialSigla === 'HGO');
+  const hba = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1 && l.filialSigla === 'HBA');
+  assert.ok(hgo && hba, 'uma linha do grupo por filial');
+  assert.equal(hgo.produto, 'Fungicida clorotalonil');
+  assert.equal(hgo.nProdutos, 2); assert.equal(hba.nProdutos, 1);
+  assert.equal(hgo.saldo, 30); assert.equal(hgo.valor, 300); assert.equal(hgo.unidade, 'LT');
+  assert.equal(hgo.consumoFilial, 1095);                 // 365 + 730 (consumo da filial de cada produto, uma vez)
+  assert.equal(hgo.saldoFilial, 30);
+  assert.equal(hgo.baseConsumo, 'ano');
+  perto(hgo.consumoMedio, 1095);
+  perto(hgo.coberturaDias, 30 / (1095 / 365));            // 10 d
+  assert.equal(F.ehCritico(hgo), true);
+  assert.equal(hgo.misturaInsumo, false);
+  assert.equal(hgo.ultMov, '2026-11-01T10:00:00');
+  // produtos do grupo NÃO aparecem soltos
+  assert.ok(!ls.some((l) => l.tipo !== 'grupo' && (l.idProduto === 101 || l.idProduto === 102)));
+  // e o KPI de crítico conta o grupo como UM item
+  const soltos = F.aplicarFiltros(GI, fg(), 'filial', REF);
+  assert.equal(F.contarCriticos(ls.filter((l) => l.grupoEquiv && l.grupoEquiv.id === 1)), 1);
+  // soltos: BRAVO tem 30 d (não crítico) e DACONIL está sem saldo (crítico); juntos o grupo tem 10 d (crítico)
+  assert.equal(F.contarCriticos(soltos.filter((l) => l.filialSigla === 'HGO' && (l.idProduto === 101 || l.idProduto === 102))), 1);
+  assert.equal(F.ehCritico(soltos.find((l) => l.idProduto === 101)), false);
+});
+
+test('grupos: modo "todas as filiais" soma por filial de cada produto (uma vez por filial)', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg(), 'produto', REF, IDX(), true);
+  const g = ls.filter((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].saldo, 80); assert.equal(g[0].valor, 900);
+  assert.equal(g[0].consumoFilial, 365 + 730 + 0);
+  assert.equal(g[0].saldoFilial, 30 + 50);
+  assert.equal(g[0].variasFiliais, true); assert.equal(g[0].filialSigla, 'HGO/HBA');
+  perto(g[0].coberturaDias, 80 / (1095 / 365));
+  assert.equal(F.tituloCobertura(g[0]), 'cobertura = saldo das filiais ÷ consumo das filiais');
+});
+
+test('grupos: mistura de insumo com outros itens → consumo mensal + aviso; unidades com caixa/espaço iguais somam', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg(), 'filial', REF, IDX(), true);
+  const m = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 3);
+  assert.equal(m.unidadesDiferentes, false);             // 'LT' e 'lt ' são a mesma unidade
+  assert.equal(m.misturaInsumo, true);
+  assert.equal(m.baseConsumo, 'mes');
+  perto(m.consumoMedio, 730 / (365 / 30));
+  assert.equal(F.grupoEhInsumo(m.membros), false);
+  assert.equal(F.grupoMisturaInsumo(m.membros), true);
+  assert.match(F.htmlSubGrupo(m), /grupo mistura insumo e outros itens: consumo mostrado por mês/);
+  assert.equal(F.grupoEhInsumo([]), false);
+  const f = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1);
+  assert.doesNotMatch(F.htmlSubGrupo(f), /mistura/);
+});
+
+test('grupos: unidades diferentes não somam saldo/consumo/cobertura, não ficam críticos e seguem expansíveis', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg(), 'filial', REF, IDX(), true);
+  const u = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 2);
+  assert.deepEqual(plain(F.unidadesDoGrupo(u.membros)), ['UN', 'CX']);
+  assert.equal(u.unidadesDiferentes, true);
+  assert.equal(u.saldo, null); assert.equal(u.consumoMedio, null); assert.equal(u.coberturaDias, null); assert.equal(u.custoMedio, null);
+  assert.equal(u.saldoBruto, 104); assert.equal(u.valor, 380);
+  assert.equal(F.ehCritico(u), false);
+  assert.equal(u.membros.length, 2);
+  assert.match(F.celulaGrupo(u, 'saldo'), /⚠<\/span> unidades diferentes \(UN, CX\)/);
+  assert.match(F.celulaGrupo(u, 'saldo'), /title="[^"]*não soma/);
+  assert.match(F.celulaGrupo(u, 'consumoMedio'), />—</);
+  assert.match(F.celulaGrupo(u, 'coberturaDias'), />—</);
+  // "só com saldo" usa a soma bruta para dizer se o grupo tem saldo
+  assert.ok(F.aplicarFiltrosComGrupos(GI, filtro(), 'filial', REF, IDX(), true).some((l) => l.grupoEquiv && l.grupoEquiv.id === 2 && l.tipo === 'grupo'));
+  assert.equal(F.linhaParaEstado(u).saldo, 104);
+  assert.equal(F.linhaParaEstado(GI[0]), GI[0]);
+  // ordenação por saldo/consumo/cobertura: o grupo sem soma vai para o fim
+  const ord = F.ordenarLinhas(ls, 'saldo', 'desc');
+  assert.equal(ord[ord.length - 1].grupoEquiv.id, 2);
+});
+
+test('grupos: filtros valem por produto antes de agrupar (soma só quem passou; cobertura com saldoFilial completo)', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg({ local: '10' }), 'filial', REF, IDX(), true);
+  const g = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1 && l.filialSigla === 'HGO');
+  assert.equal(g.saldo, 20);                              // só o local 10 (BRAVO 20 + DACONIL 0)
+  assert.equal(g.saldoFilial, 30);                        // cobertura com o saldo da filial inteiro
+  perto(g.coberturaDias, 10);
+  // filial filtrada: só a linha da filial
+  const hba = F.aplicarFiltrosComGrupos(GI, fg({ filial: 'HBA' }), 'filial', REF, IDX(), true).filter((l) => l.grupoEquiv && l.grupoEquiv.id === 1);
+  assert.equal(hba.length, 1); assert.equal(hba[0].nProdutos, 1); assert.equal(hba[0].saldo, 50);
+  // grupo GSB: aparece se ao menos um membro passa
+  const epi = F.aplicarFiltrosComGrupos(GI, fg({ grupo: '9' }), 'filial', REF, IDX(), true);
+  assert.equal(epi.length, 1); assert.equal(epi[0].tipo, 'grupo'); assert.equal(epi[0].nProdutos, 1); assert.equal(epi[0].produto, 'Mistura');
+  // só com saldo olha o saldo SOMADO do grupo (DACONIL com 0 continua dentro)
+  const comSaldo = F.aplicarFiltrosComGrupos(GI, filtro(), 'filial', REF, IDX(), true).find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1 && l.filialSigla === 'HGO');
+  assert.equal(comSaldo.nProdutos, 2);
+  // só crítico: o grupo crítico entra como uma linha
+  const crit = F.aplicarFiltrosComGrupos(GI, fg({ critico: true }), 'filial', REF, IDX(), true);
+  assert.ok(crit.some((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1 && l.filialSigla === 'HGO'));
+});
+
+test('grupos: busca casa o nome do grupo (traz todos) ou um produto membro (traz só ele)', () => {
+  const porNome = F.aplicarFiltrosComGrupos(GI, fg({ q: 'clorotalonil' }), 'produto', REF, IDX(), true);
+  assert.equal(porNome.length, 1); assert.equal(porNome[0].nProdutos, 2);
+  const porMembro = F.aplicarFiltrosComGrupos(GI, fg({ q: 'daconil' }), 'produto', REF, IDX(), true);
+  assert.equal(porMembro.length, 1); assert.equal(porMembro[0].tipo, 'grupo'); assert.equal(porMembro[0].nProdutos, 1);
+  const misto = F.aplicarFiltrosComGrupos(GI, fg({ q: 'fungicida bravo' }), 'produto', REF, IDX(), true);
+  assert.equal(misto[0].nProdutos, 1);
+  // sem agrupar: o nome do grupo também acha os produtos (soltos, com selo)
+  const solto = F.aplicarFiltrosComGrupos(GI, fg({ q: 'clorotalonil' }), 'produto', REF, IDX(), false);
+  assert.deepEqual(plain(solto.map((l) => l.idProduto).sort()), [101, 102]);
+  assert.ok(solto.every((l) => l.grupoEquiv && l.grupoEquiv.nome === 'Fungicida clorotalonil'));
+  // sem grupos: igual ao aplicarFiltros de antes
+  assert.deepEqual(plain(F.aplicarFiltrosComGrupos(ITENS, filtro({ q: 'oleo' }), 'filial', REF, F.indexarGrupos([], ITENS), true)),
+    plain(F.aplicarFiltros(ITENS, filtro({ q: 'oleo' }), 'filial', REF)));
+});
+
+test('grupos: toggle desligado lista soltos com selo; modo local nunca agrupa; grupo com 1 presente fica solto', () => {
+  const off = F.aplicarFiltrosComGrupos(GI, fg(), 'filial', REF, IDX(), false);
+  assert.ok(!off.some((l) => l.tipo === 'grupo'));
+  assert.equal(off.filter((l) => l.grupoEquiv && l.grupoEquiv.id === 1).length, 3);   // 101 HGO, 102 HGO, 102 HBA
+  assert.match(F.htmlSeloGrupo(off.find((l) => l.idProduto === 101)), /Fungicida clorotalonil/);
+  assert.equal(F.htmlSeloGrupo({ produto: 'x' }), '');
+  const loc = F.aplicarFiltrosComGrupos(GI, fg(), 'local', REF, IDX(), true);
+  assert.ok(!loc.some((l) => l.tipo === 'grupo'));
+  assert.equal(loc.length, GI.length);
+  assert.ok(loc.filter((l) => l.idProduto === 101).every((l) => l.grupoEquiv.id === 1));
+  const on = F.aplicarFiltrosComGrupos(GI, fg(), 'filial', REF, IDX(), true);
+  const graxa = on.find((l) => l.idProduto === 401);
+  assert.ok(graxa && graxa.tipo !== 'grupo' && graxa.grupoEquiv.id === 4);   // grupo inativo: solto com selo
+  assert.deepEqual(plain(F.agruparLinhas([{ idProduto: 101 }], IDX(), 'local')), [{ idProduto: 101 }]);
+});
+
+test('grupos: hash retrocompatível (grupos=0 desliga; sem parâmetro = ligado)', () => {
+  assert.equal(F.agruparDeHash(''), true);
+  assert.equal(F.agruparDeHash('#saldo=1&ver=filial'), true);
+  assert.equal(F.agruparDeHash('#saldo=1&ver=filial&grupos=0'), false);
+  assert.equal(F.agruparDeHash('#grupos=0'), false);
+  assert.equal(F.agruparDeHash('#grupos=1'), true);
+  assert.equal(F.agruparDeHash('#q=grupos=0x'), true);
+  assert.equal(F.hashComGrupos('#saldo=1&ver=filial', true), '#saldo=1&ver=filial');
+  assert.equal(F.hashComGrupos('#saldo=1&ver=filial', false), '#saldo=1&ver=filial&grupos=0');
+  assert.equal(F.hashComGrupos('#', false), '#grupos=0');
+  // o estado antigo não muda com o parâmetro novo
+  assert.deepEqual(plain(F.estadoDeHash('#saldo=1&ver=filial&grupos=0')), plain(F.estadoPadrao()));
+  const h = F.hashComGrupos(F.hashDeEstado(F.estadoDeHash('#ver=produto&grupos=0')), F.agruparDeHash('#ver=produto&grupos=0'));
+  assert.equal(h, '#saldo=1&ver=produto&grupos=0');
+});
+
+test('grupos: CSV mantém os cabeçalhos e acrescenta "Grupo equivalente"; linha do grupo + produtos; injeção de fórmula', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg({ filial: 'HGO' }), 'filial', REF, IDX(), true);
+  const c = F.gerarCsvGrupos(ls, 'filial');
+  assert.equal(c.charCodeAt(0), 0xFEFF);
+  const linhas = c.slice(1).trimEnd().split('\r\n');
+  const cabAntigo = F.gerarCsv([], 'filial').slice(1).trimEnd();
+  assert.equal(linhas[0], cabAntigo + ';"Grupo equivalente"');
+  const iG = linhas.findIndex((l) => l.startsWith('"Grupo equivalente: Fungicida clorotalonil";"";"DEFENSIVOS";"HGO";"3 locais";30;"LT"'));
+  assert.ok(iG > 0, 'linha do grupo');
+  assert.ok(linhas[iG].endsWith(';"ano";10;"Fungicida clorotalonil"'));
+  assert.ok(linhas[iG + 1].endsWith(';"Fungicida clorotalonil"') && linhas[iG + 2].endsWith(';"Fungicida clorotalonil"'));
+  assert.ok(linhas.some((l) => l.startsWith('"Grupo equivalente: Luva nitrílica";"";"EPI";"HGO";"2 locais";;"UN, CX";;380;')));
+  assert.ok(linhas.some((l) => l.startsWith('"GRAXA SOLTA"') && l.endsWith(';"Só um presente"')));
+  const inj = F.gerarCsvGrupos([{ produto: 'x', idProduto: 1, grupo: 'g', grupoEquiv: { id: 9, nome: '=cmd()' } }], 'produto');
+  assert.ok(inj.includes(';"\'=cmd()"\r\n'));
+  // sem grupos: mesmas colunas de antes + a nova vazia
+  const sem = F.gerarCsvGrupos(F.aplicarFiltros(ITENS, filtro({ q: 'oleo' }), 'filial', REF), 'filial').slice(1).trimEnd().split('\r\n');
+  const antes = F.gerarCsv(F.aplicarFiltros(ITENS, filtro({ q: 'oleo' }), 'filial', REF), 'filial').slice(1).trimEnd().split('\r\n');
+  assert.deepEqual(sem.slice(1), antes.slice(1).map((l) => l + ';""'));
+});
+
+test('grupos: validação do nome no cliente (limites, espaços, caixa, duplicado)', () => {
+  assert.deepEqual(plain(F.validarNomeGrupo('  Fungicida   novo ', GRUPOS)), { ok: true, nome: 'Fungicida novo', erro: '' });
+  assert.equal(F.validarNomeGrupo('', GRUPOS).erro, 'Informe o nome do grupo.');
+  assert.equal(F.validarNomeGrupo('   ', GRUPOS).ok, false);
+  assert.match(F.validarNomeGrupo('a', GRUPOS).erro, /pelo menos 2/);
+  assert.equal(F.validarNomeGrupo('ab', GRUPOS).ok, true);
+  assert.equal(F.validarNomeGrupo('x'.repeat(80), GRUPOS).ok, true);
+  assert.match(F.validarNomeGrupo('x'.repeat(81), GRUPOS).erro, /80/);
+  assert.match(F.validarNomeGrupo(' FUNGICIDA  clorotalonil', GRUPOS).erro, /Já existe um grupo chamado “Fungicida clorotalonil”/);
+  assert.equal(F.validarNomeGrupo('Fungicida Clorotalonil', GRUPOS, 1).ok, true);   // renomear o próprio (só caixa)
+  assert.equal(F.validarNomeGrupo(null, []).ok, false);
+});
+
+test('grupos: validação da seleção (mínimo 2, dedupe, já agrupado, sugestão de adicionar ao existente)', () => {
+  const idx = IDX();
+  const ok = F.validarSelecaoGrupo([501, '502', 501], idx);
+  assert.equal(ok.ok, true); assert.deepEqual(plain(ok.produtos), [501, 502]);
+  const um = F.validarSelecaoGrupo([501], idx);
+  assert.equal(um.ok, false); assert.equal(um.erro, 'Selecione pelo menos 2 produtos.');
+  const sug = F.validarSelecaoGrupo([501, 101, 502], idx);
+  assert.equal(sug.ok, false);
+  assert.match(sug.erro, /já está no grupo “Fungicida clorotalonil”/);
+  assert.equal(sug.sugestaoAdicionar.id, 1); assert.deepEqual(plain(sug.livres), [501, 502]);
+  const dois = F.validarSelecaoGrupo([101, 201, 501], idx);
+  assert.equal(dois.sugestaoAdicionar, null); assert.match(dois.erro, /2 produtos já estão em outros grupos/);
+  const soAgrupados = F.validarSelecaoGrupo([101, 102], idx);
+  assert.equal(soAgrupados.ok, false); assert.equal(soAgrupados.sugestaoAdicionar, null);
+  assert.match(F.validarSelecaoGrupo(Array.from({ length: 51 }, (_, i) => 1000 + i), idx).erro, /máximo de 50|no máximo 50/);
+});
+
+test('grupos: permissões e tabela ausente (o que aparece para cada usuário)', () => {
+  const base = { ok: true, tabelaDisponivel: true, podeEditar: false, nGrupos: 2, nAtivos: 2 };
+  // não-admin: consulta (botão Grupos + toggle), sem seleção nem edição
+  assert.deepEqual(plain(F.estadoRecursoGrupos(base)), { botaoGrupos: true, aviso: '', selecionar: false, editar: false, toggle: true });
+  assert.equal(F.estadoRecursoGrupos({ ...base, nGrupos: 0, nAtivos: 0 }).botaoGrupos, false);
+  // admin com tabela
+  assert.deepEqual(plain(F.estadoRecursoGrupos({ ...base, podeEditar: true, nGrupos: 0, nAtivos: 0 })), { botaoGrupos: true, aviso: '', selecionar: true, editar: true, toggle: false });
+  // tabela ausente: admin vê o aviso e não seleciona; os demais não veem nada
+  const adm = F.estadoRecursoGrupos({ ...base, tabelaDisponivel: false, podeEditar: true, nGrupos: 0, nAtivos: 0 });
+  assert.equal(adm.botaoGrupos, true); assert.equal(adm.selecionar, false); assert.equal(adm.editar, false);
+  assert.equal(adm.aviso, 'Grupos de produtos equivalentes ainda não foram habilitados no servidor.');
+  assert.deepEqual(plain(F.estadoRecursoGrupos({ ...base, tabelaDisponivel: false, nGrupos: 0, nAtivos: 0 })), { botaoGrupos: false, aviso: '', selecionar: false, editar: false, toggle: false });
+  // GET falhou / proxy antigo: nada aparece
+  assert.deepEqual(plain(F.estadoRecursoGrupos({ ok: false, podeEditar: true })), { botaoGrupos: false, aviso: '', selecionar: false, editar: false, toggle: false });
+  assert.deepEqual(plain(F.estadoRecursoGrupos(undefined)), { botaoGrupos: false, aviso: '', selecionar: false, editar: false, toggle: false });
+});
+
+test('grupos: mensagens de erro da API em pt-BR', () => {
+  const e = (status, message) => Object.assign(new Error(message || 'Erro na requisição'), { status });
+  assert.equal(F.mensagemErroGrupos(e(403, 'Somente admin')), 'Somente administradores podem alterar grupos.');
+  assert.equal(F.mensagemErroGrupos(e(503, 'Recurso ainda não habilitado')), 'Grupos de produtos equivalentes ainda não foram habilitados no servidor.');
+  assert.equal(F.mensagemErroGrupos(e(409, 'O produto "X" (cód. 1) já está no grupo "Y".')), 'O produto "X" (cód. 1) já está no grupo "Y".');
+  assert.equal(F.mensagemErroGrupos(e(400, 'Escolha pelo menos 2 produtos diferentes.')), 'Escolha pelo menos 2 produtos diferentes.');
+  assert.match(F.mensagemErroGrupos(e(502)), /não conseguiu gravar agora \(erro 502\)/);
+  assert.match(F.mensagemErroGrupos(new Error('Failed to fetch')), /Não consegui falar com o servidor/);
+  assert.match(F.mensagemErroGrupos(e(401)), /sessão expirou/);
+});
+
+test('grupos: busca de produtos para adicionar (nome/código, sem os do próprio grupo, outro grupo desabilitado)', () => {
+  const prods = F.produtosDoEstoque(GI);
+  assert.equal(prods.size, 7);
+  assert.equal(prods.get(101).saldo, 30);
+  const r = F.buscarProdutosParaGrupo(prods, 'luva', IDX(), 1, 20);
+  assert.deepEqual(plain(r.map((p) => p.idProduto)), [202, 201]);   // ordem pt-BR do nome (CX antes de M)
+  assert.ok(r.every((p) => p.desabilitado && p.grupoAtual === 'Luva nitrílica'));
+  assert.equal(F.buscarProdutosParaGrupo(prods, 'daconil', IDX(), 1, 20).length, 0);     // já é do próprio grupo
+  const livres = F.buscarProdutosParaGrupo(F.produtosDoEstoque([...GI, it({ idProduto: 777, produto: 'GRAXA LIVRE' })]), 'graxa', IDX(), 1, 20);
+  assert.deepEqual(plain(livres.map((p) => [p.idProduto, p.desabilitado])), [[777, false], [401, true]]);   // livres primeiro
+  assert.deepEqual(plain(F.buscarProdutosParaGrupo(prods, '401', IDX(), 1, 20).map((p) => p.idProduto)), [401]);
+  assert.equal(F.buscarProdutosParaGrupo(prods, 'g', IDX(), 1, 20).length, 0);           // 1 letra não busca
+  assert.equal(F.buscarProdutosParaGrupo(prods, '  ', IDX(), 1, 20).length, 0);
+});
+
+test('grupos: marcação — linha do grupo com botão aria-expanded, ícone, nome e selo; sem extrato no grupo', () => {
+  const ls = F.aplicarFiltrosComGrupos(GI, fg(), 'filial', REF, IDX(), true);
+  const g = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 1 && l.filialSigla === 'HGO');
+  const h = F.htmlNomeGrupo(g, false, '3');
+  assert.match(h, /<button type="button" class="grp-toggle" data-tg="3" aria-expanded="false">/);
+  assert.match(h, /class="grp-icone"/);
+  assert.match(h, /<span class="prod-nome">Fungicida clorotalonil<\/span> <span class="selo-n">2 produtos<\/span>/);
+  assert.match(F.htmlNomeGrupo(g, true, '3'), /aria-expanded="true"/);
+  assert.match(F.htmlNomeGrupo({ ...g, produto: '<b>x</b>' }, false, '1'), /&lt;b&gt;x&lt;\/b&gt;/);
+  assert.match(F.celulaGrupo(g, 'coberturaDias'), /cob-tag">crítico</);
+  // marcação da página: barra de grupos, toggle, seleção e modal acessível
+  assert.match(html, /id="fAgrupar" aria-pressed="true"/);
+  assert.match(html, /id="btnGrupos" aria-haspopup="dialog"/);
+  assert.match(html, /id="btnSelecionar" aria-pressed="false"/);
+  assert.match(html, /id="barraSelecao" role="region"/);
+  assert.match(html, /id="avisoGrupos" role="status" aria-live="polite"/);
+  assert.match(html, /role="dialog" aria-modal="true" aria-labelledby="gTitulo"/);
+  assert.match(html, /'\/gsb\/estoque\/grupos'/);
+  assert.match(html, /grp-toggle-card" data-tg="\$\{i\}" aria-expanded=/);
+  // a linha do grupo não é focável como linha de extrato (só o botão); os produtos são
+  assert.match(html, /<tr class="grupo-linha\$\{/);
+  assert.doesNotMatch(html, /<tr class="grupo-linha[^>]*tabindex/);
+  // nenhuma chave nova no front
+  assert.doesNotMatch(html, /service_role|apikey|eyJ[A-Za-z0-9_-]{20,}/i);
+});
+
+test('grupos: só admin com tabela vê controles de edição (o front só esconde; o servidor manda)', () => {
+  // seleção e "Agrupar…" dependem de estadoRecursoGrupos(...).selecionar; edição no modal de .editar
+  assert.match(html, /\$\('btnSelecionar'\)\.classList\.toggle\('hidden', !r\.selecionar\)/);
+  assert.match(html, /if \(!estadoRecursoGrupos\(recursoGruposAtual\(\)\)\.selecionar\) return;/);
+  assert.match(html, /if \(!r\.editar\) return h;/);
+  assert.match(html, /if \(r\.editar\) h \+= `<button type="button" class="btn-x" data-g-acao="remover"/);
+  // GET dos grupos em paralelo aos saldos e sem derrubar o painel
+  assert.match(html, /const pGrupos = carregarGrupos\(\);/);
+  assert.ok(html.indexOf('const pGrupos = carregarGrupos();') < html.indexOf("await api('/gsb/estoque/saldos')"));
 });

@@ -270,6 +270,102 @@
   .mov-card{border:1px solid var(--border); border-radius:var(--raio); padding:10px 12px; margin-bottom:6px; font-size:13px;}
   .mov-card .linha1{display:flex; justify-content:space-between; gap:8px; font-weight:600;}
 
+
+  /* grupos de produtos equivalentes: a linha do grupo e as dos produtos formam um "colchete" azul à esquerda */
+  .grp-icone{flex:0 0 auto; color:var(--accent); vertical-align:-3px;}
+  .selo-n{display:inline-block; padding:1px 8px; border-radius:10px; background:var(--accent-bg); color:var(--accent-dark); border:1px solid var(--accent-borda); font-size:12px; font-weight:600; white-space:nowrap; vertical-align:1px;}
+  .selo-grupo{display:inline-flex; align-items:center; gap:4px; max-width:100%; margin-top:4px; padding:1px 8px 1px 6px; border-radius:10px; background:var(--accent-bg); color:var(--accent-dark); font-size:12px; font-weight:500;}
+  .selo-grupo .selo-txt{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .aviso-unid{display:inline-flex; gap:4px; align-items:baseline; padding:2px 8px; border-radius:10px; background:var(--ambar-bg); color:var(--ambar-txt); font-size:12px; font-weight:600; white-space:normal; text-align:left;}
+  .aviso-mistura{color:var(--ambar-txt); font-weight:500;}
+  .grp-toggle{display:flex; align-items:flex-start; gap:6px; width:100%; min-height:44px; padding:2px 4px 2px 0; margin:-8px 0 0; background:none; color:var(--text); text-align:left; font-weight:600; font-size:14px; border-radius:var(--raio-sm);}
+  .grp-toggle:hover .prod-nome{color:var(--accent-dark); text-decoration:underline;}
+  .grp-toggle .grp-icone{margin-top:3px;}
+  .grp-titulo{min-width:0; padding-top:10px;}
+  .grp-toggle .grp-icone, .grp-toggle .grp-seta{margin-top:12px;}
+  .grp-seta{display:inline-block; width:12px; flex:0 0 12px; font-size:11px; color:var(--accent); transition:transform .15s;}
+  [aria-expanded="true"] > .grp-seta{transform:rotate(90deg);}
+  .grp-sub{padding-left:40px;}
+  #corpo tr.grupo-linha td{background:#f6f9ff;}
+  #corpo tr.grupo-linha:hover td{background:#edf3ff;}
+  #corpo tr.grupo-linha{cursor:pointer;}
+  #corpo tr.grupo-linha td:first-child{box-shadow:inset 4px 0 0 var(--accent);}
+  #corpo tr.grupo-linha.critico td:first-child{box-shadow:inset 4px 0 0 var(--cancelada);}
+  #corpo tr.grupo-linha.aberto td{border-bottom-color:transparent;}
+  #corpo tr.membro td{background:#fbfcff;}
+  #corpo tr.membro:hover td{background:var(--hover);}
+  #corpo tr.membro td:first-child{box-shadow:inset 4px 0 0 #93c5fd;}
+  #corpo tr.membro.critico td:first-child{box-shadow:inset 4px 0 0 var(--cancelada);}
+  #corpo tr.membro td.col-produto{position:relative; padding-left:48px;}
+  #corpo tr.membro td.col-produto::before{content:""; position:absolute; left:24px; top:0; bottom:0; width:2px; background:var(--accent-borda);}
+  #corpo tr.membro.ultimo td.col-produto::before{bottom:auto; height:22px;}
+  #corpo tr.membro td.col-produto::after{content:""; position:absolute; left:24px; top:21px; width:14px; height:2px; background:var(--accent-borda);}
+  #corpo tr.selecionada td{background:var(--accent-bg);}
+  .prod-linha{display:flex; align-items:flex-start; gap:4px;}
+  .prod-txt{min-width:0;}
+  .sel-alvo{flex:0 0 44px; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; margin:-10px 0 -10px -10px; cursor:pointer;}
+  .sel-alvo input{width:20px; height:20px; min-height:0; padding:0; margin:0; accent-color:var(--accent); cursor:pointer;}
+  .ic-topo .sel-alvo{margin:-8px -4px -8px -8px;}
+  .grupos-barra{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:0 16px 12px;}
+  .grupos-aviso{font-size:13px; color:var(--ambar-txt); background:var(--ambar-bg); border-radius:var(--raio-sm); padding:6px 10px;}
+  .grupos-nota{font-size:13px; color:var(--muted-strong);}
+  .barra-selecao{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:8px 16px; background:var(--accent-bg); border-top:1px solid var(--accent-borda);}
+  .sel-cont{font-weight:600; font-size:14px; color:var(--accent-dark); font-variant-numeric:tabular-nums;}
+  .sel-acoes{display:flex; gap:8px;}
+  .aviso-grupos{margin:0 16px 12px; padding:8px 12px; border-radius:var(--raio-sm); background:var(--verde-bg); color:var(--verde-txt); font-size:14px; font-weight:500;}
+  .aviso-grupos:empty{margin:0; padding:0;}
+  .item-card.grupo-card{border-left:4px solid var(--accent); padding-left:10px; background:#f6f9ff; cursor:default;}
+  .item-card.grupo-card.critico{border-left-color:var(--cancelada);}
+  .item-card.grupo-card:active{background:#f6f9ff;}
+  .grp-titulo-card{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px;}
+  .item-card-grid .span2{grid-column:1 / -1;}
+  .grp-toggle-card{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; margin-top:10px; background:var(--card); color:var(--accent-dark); border:1px solid var(--accent-borda); font-size:14px;}
+  .grp-membros{margin:10px 0 0 6px; padding-left:12px; border-left:2px solid var(--accent-borda);}
+  .grp-membros .item-card{margin-bottom:6px; padding:10px;}
+  .item-card.selecionada{background:var(--accent-bg); border-color:var(--accent);}
+  /* modal de grupos */
+  .modal-grupos{width:min(720px,100%);}
+  .g-form label{margin-top:4px;}
+  .obrig{font-weight:400; color:var(--muted-strong);}
+  .campo-rodape{display:flex; gap:8px 12px; justify-content:space-between; align-items:baseline; font-size:12px; margin-top:4px;}
+  .contador-nome{font-size:12px; color:var(--muted-strong); font-variant-numeric:tabular-nums; margin-left:auto;}
+  .contador-nome.excedido{color:var(--verm-txt); font-weight:700;}
+  .campo-erro{color:var(--verm-txt); font-size:13px; font-weight:600; margin:4px 0 0;}
+  .campo-erro:empty{display:none;}
+  input[aria-invalid="true"]{border-color:var(--cancelada);}
+  .g-h3{font-size:15px; margin:16px 0 4px;}
+  .g-lista{list-style:none; margin:0; padding:0;}
+  .g-prod{display:flex; align-items:center; gap:8px 12px; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--linha); min-height:52px;}
+  .g-prod-txt{display:flex; flex-direction:column; min-width:0;}
+  .g-prod.em-outro .prod-nome{color:var(--muted-strong);}
+  .txt-verm{color:var(--verm-txt);}
+  .btn-x{flex:0 0 44px; width:44px; height:44px; padding:0; background:transparent; color:var(--muted-strong); font-size:16px;}
+  .btn-x:hover{background:var(--verm-bg); color:var(--verm-txt);}
+  .g-aviso{background:var(--ambar-bg); color:var(--ambar-txt); border-radius:var(--raio-sm); padding:10px 12px; font-size:14px; margin:12px 0 0;}
+  .g-aviso p{margin:0 0 8px;} .g-aviso p:last-child{margin:0;}
+  .g-aviso-erro{background:var(--verm-bg); color:var(--verm-txt);}
+  .g-aviso .btn-ghost{white-space:normal; text-align:left;}
+  .g-erro{margin:12px 0 0;}
+  .g-ok{margin:12px 0 0; color:var(--verde-txt); font-weight:600; font-size:14px;}
+  .g-ok:empty{margin:0;}
+  .g-rodape{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;}
+  .g-botoes{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+  .btn-perigo{background:var(--cancelada); color:#fff;}
+  .btn-perigo:hover{background:#b91c1c;}
+  .btn-perigo-ghost{color:var(--verm-txt); border-color:#fca5a5;}
+  .btn-perigo-ghost:hover{background:var(--verm-bg); border-color:var(--cancelada);}
+  .g-confirma{background:var(--verm-bg); color:var(--verm-txt); border-radius:var(--raio-sm); padding:10px 12px; margin:8px 0; font-size:14px; list-style:none;}
+  .g-confirma p{margin:0;}
+  .g-grupos{list-style:none; margin:12px 0 0; padding:0;}
+  .g-item{border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:var(--raio-sm); margin-bottom:8px; background:var(--card);}
+  .g-item-cab{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; width:100%; min-height:52px; background:none; color:var(--text); text-align:left; padding:8px 12px; font-weight:600;}
+  .g-item-cab:hover{background:var(--hover);}
+  .g-item-nome{display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 8px; flex:1 1 220px; min-width:0;}
+  .g-item-cob{font-weight:400; margin-left:auto;}
+  .g-item-corpo{padding:0 12px 12px;}
+  .g-nota{margin:8px 0 0;}
+  .g-inline{margin-top:12px; padding-top:12px; border-top:1px solid var(--linha);}
+  .g-resultados{margin-top:8px; max-height:320px; overflow:auto;}
   @media (min-width: 980px){
     .gbarras{grid-template-columns:1fr 1fr;}
   }
@@ -317,6 +413,15 @@
     .legenda{padding:12px;}
     .so-largo{display:none;}
     .modal-fundo{padding:0;}
+    .grupos-barra{padding:0 12px 12px;}
+    .grupos-barra > button{flex:1 1 auto;}
+    .barra-selecao{position:fixed; left:0; right:0; bottom:0; z-index:30; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow:0 -6px 20px rgba(15,23,42,.15); border-top:1px solid var(--accent-borda);}
+    .sel-acoes{flex:1 1 100%;}
+    .sel-acoes button{flex:1 1 0;}
+    body.com-selecao main{padding-bottom:150px;}
+    .aviso-grupos{margin:0 12px 12px;}
+    .g-rodape button{flex:1 1 auto;}
+    .g-item-cob{margin-left:30px; flex-basis:100%;}
     .modal{width:100%; height:100%; max-height:none; border-radius:0;}
     .modal-cab{padding:12px 12px 10px 16px;}
     .modal-corpo{padding:12px 16px 32px;}
@@ -467,6 +572,21 @@
           <button type="button" class="btn-ghost btn-sm nowrap" id="btnCsv" aria-label="Exportar CSV"><span aria-hidden="true">⬇ </span><span class="so-largo">Exportar </span>CSV</button>
         </div>
       </div>
+      <div class="grupos-barra hidden" id="gruposBarra">
+        <button type="button" class="filtro-toggle hidden" id="fAgrupar" aria-pressed="true" title="Mostrar cada grupo de produtos equivalentes numa linha só, com saldo e consumo somados"><span class="tg-ind" aria-hidden="true"></span>Agrupar equivalentes</button>
+        <button type="button" class="btn-ghost btn-sm hidden" id="btnGrupos" aria-haspopup="dialog"><span aria-hidden="true">🔗 </span>Grupos <span id="nGrupos"></span></button>
+        <button type="button" class="btn-ghost btn-sm hidden" id="btnSelecionar" aria-pressed="false">Selecionar</button>
+        <span class="grupos-aviso hidden" id="gruposAviso"></span>
+        <span class="grupos-nota hidden" id="notaLocal">Em “Produto + local” os equivalentes aparecem soltos, cada um com o selo do grupo.</span>
+      </div>
+      <div class="barra-selecao hidden" id="barraSelecao" role="region" aria-label="Produtos selecionados para agrupar">
+        <span class="sel-cont" id="selContador" aria-live="polite"></span>
+        <div class="sel-acoes">
+          <button type="button" class="btn-primary btn-sm" id="btnAgrupar" aria-haspopup="dialog" disabled>Agrupar…</button>
+          <button type="button" class="btn-ghost btn-sm" id="btnCancelarSel">Cancelar</button>
+        </div>
+      </div>
+      <p class="aviso-grupos" id="avisoGrupos" role="status" aria-live="polite"></p>
       <div class="tabela-wrap">
         <table id="tabela" aria-labelledby="tTabela">
           <thead><tr id="cabecalho"></tr></thead>
@@ -529,6 +649,20 @@
       </div>
       <div id="extConteudo"></div>
     </div>
+  </div>
+</div>
+
+<!-- grupos de produtos equivalentes (Agrupar… / Grupos) -->
+<div class="modal-fundo hidden" id="gFundo">
+  <div class="modal modal-grupos" role="dialog" aria-modal="true" aria-labelledby="gTitulo" aria-describedby="gSub" id="gModal">
+    <div class="modal-cab">
+      <div style="min-width:0;">
+        <h2 id="gTitulo"></h2>
+        <div class="muted" id="gSub"></div>
+      </div>
+      <button type="button" class="fechar" id="gFechar" aria-label="Fechar" data-foco="fechar">✕</button>
+    </div>
+    <div class="modal-corpo" id="gCorpo"></div>
   </div>
 </div>
 
@@ -1000,23 +1134,41 @@ function csvNum(v, casas){
   const c = casas == null ? 2 : casas;
   return String(Number(n.toFixed(c))).replace('.', ',');
 }
-function gerarCsv(linhas, ver){
+function cabecalhoCsv(ver){
   const cab = ['Produto', 'Código', 'Grupo'];
-  const porLocal = ver === 'local' || ver === 'filial';
-  if (porLocal) cab.push('Filial', 'Local'); else cab.push('Locais');
+  if (ver === 'local' || ver === 'filial') cab.push('Filial', 'Local'); else cab.push('Locais');
   // consumo/cobertura sempre da FILIAL (no modo local também); em "todas as filiais", soma das filiais
   cab.push('Saldo', 'Unidade', 'Custo médio (R$)', 'Valor (R$)', 'Última entrada', 'Última saída', 'Última movimentação', 'Consumo médio (da filial)', 'Base do consumo', 'Cobertura (dias)');
-  const out = [cab.map(csvTexto).join(';')];
+  return cab;
+}
+function linhaCsv(l, ver){
+  const r = [csvTexto(l.produto), csvTexto(l.idProduto), csvTexto(l.grupo)];
+  if (ver === 'local' || ver === 'filial') r.push(csvTexto(l.filialSigla), csvTexto(rotuloLocal(l.siglaLocal, l.local))); else r.push(csvNum(l.nLocais, 0));
+  r.push(csvNum(l.saldo, 4), csvTexto(l.unidade), csvNum(l.custoMedio, 4), csvNum(l.valor, 2),
+    csvTexto(l.ultEntrada ? fmtData(l.ultEntrada) : ''), csvTexto(l.ultSaida ? fmtData(l.ultSaida) : ''),
+    csvTexto(l.ultMov ? fmtData(l.ultMov) : ''), csvNum(l.consumoMedio, 2),
+    csvTexto(l.baseConsumo === 'ano' ? 'ano' : 'mês'), csvNum(l.coberturaDias, 0));
+  return r.join(';');
+}
+function gerarCsv(linhas, ver){
+  const out = [cabecalhoCsv(ver).map(csvTexto).join(';')];
+  for (const l of linhas) out.push(linhaCsv(l, ver));
+  return '\uFEFF' + out.join('\r\n') + '\r\n';
+}
+// CSV da lista visível com grupos: mesmos cabeçalhos + "Grupo equivalente" no fim. A linha do grupo vem
+// como "Grupo equivalente: Nome" (sem código; unidades diferentes → "UN, LT" e sem somas), seguida de
+// TODOS os seus produtos (filtrados), cada um com o nome do grupo na última coluna.
+function gerarCsvGrupos(linhas, ver){
+  const out = [cabecalhoCsv(ver).concat('Grupo equivalente').map(csvTexto).join(';')];
   for (const l of linhas){
-    const r = [csvTexto(l.produto), csvTexto(l.idProduto), csvTexto(l.grupo)];
-    if (porLocal) r.push(csvTexto(l.filialSigla), csvTexto(rotuloLocal(l.siglaLocal, l.local))); else r.push(csvNum(l.nLocais, 0));
-    r.push(csvNum(l.saldo, 4), csvTexto(l.unidade), csvNum(l.custoMedio, 4), csvNum(l.valor, 2),
-      csvTexto(l.ultEntrada ? fmtData(l.ultEntrada) : ''), csvTexto(l.ultSaida ? fmtData(l.ultSaida) : ''),
-      csvTexto(l.ultMov ? fmtData(l.ultMov) : ''), csvNum(l.consumoMedio, 2),
-      csvTexto(l.baseConsumo === 'ano' ? 'ano' : 'mês'), csvNum(l.coberturaDias, 0));
-    out.push(r.join(';'));
+    if (l && l.tipo === 'grupo'){
+      const nome = l.grupoEquiv.nome;
+      out.push(linhaCsv(Object.assign({}, l, { produto: 'Grupo equivalente: ' + nome, idProduto: '',
+        unidade: l.unidadesDiferentes ? l.unidades.join(', ') : l.unidade }), ver) + ';' + csvTexto(nome));
+      for (const m of l.membros) out.push(linhaCsv(m, ver) + ';' + csvTexto(nome));
+    } else out.push(linhaCsv(l, ver) + ';' + csvTexto(l && l.grupoEquiv ? l.grupoEquiv.nome : ''));
   }
-  return '﻿' + out.join('\r\n') + '\r\n';
+  return '\uFEFF' + out.join('\r\n') + '\r\n';
 }
 function gerarCsvExtrato(movs){
   const cab = ['Data', 'Documento', 'Origem', 'Tipo', 'Quantidade', 'Valor unitário (R$)', 'Valor da operação (R$)', 'Saldo', 'Custo médio (R$)', 'Valor total (R$)', 'Lacuna no kardex'];
@@ -1146,12 +1298,266 @@ function hashDeEstado(e){
   return '#' + p.join('&');
 }
 
+// ── GRUPOS DE PRODUTOS EQUIVALENTES (rotas /gsb/estoque/grupos no proxy) ──
+// Grupo nomeado de produtos que se compram um OU outro (muda só a marca). Um produto está em no máximo
+// um grupo. Só vira UMA linha (modos "Produto por filial" e "Produto (todas as filiais)") o grupo com
+// 2+ produtos presentes nos itens carregados ("ativo"). Os filtros valem por produto ANTES de agrupar.
+
+// Lista do proxy → { porProduto: Map(idProduto → grupo), porId: Map(id → grupo), nAtivos }.
+// grupo = { id, nome, produtos:[ids], presentes:[ids nos itens], ativo }
+function indexarGrupos(grupos, itens){
+  const presentes = new Set();
+  for (const it of itens || []) if (it && num(it.idProduto) !== null) presentes.add(Number(it.idProduto));
+  const porProduto = new Map(), porId = new Map();
+  let nAtivos = 0;
+  for (const g of Array.isArray(grupos) ? grupos : []){
+    if (!g || typeof g !== 'object' || num(g.id) === null || porId.has(Number(g.id))) continue;
+    const produtos = [];
+    for (const p of Array.isArray(g.produtos) ? g.produtos : []){
+      const n = num(p);
+      if (n !== null && !produtos.includes(n)) produtos.push(n);
+    }
+    const r = { id: Number(g.id), nome: String(g.nome == null ? '' : g.nome).replace(/\s+/g, ' ').trim() || ('Grupo ' + g.id), produtos,
+      presentes: produtos.filter(p => presentes.has(p)) };
+    r.ativo = r.presentes.length >= 2;
+    if (r.ativo) nAtivos++;
+    porId.set(r.id, r);
+    for (const p of produtos) if (!porProduto.has(p)) porProduto.set(p, r);
+  }
+  return { porProduto, porId, nAtivos };
+}
+
+// Unidades distintas (maiúsculas, sem espaços nas pontas), na ordem em que aparecem.
+function unidadesDoGrupo(linhas){
+  const out = [];
+  for (const l of linhas || []){
+    const u = String(l && l.unidade != null ? l.unidade : '').trim().toUpperCase() || 'sem unidade';
+    if (!out.includes(u)) out.push(u);
+  }
+  return out;
+}
+// Base anual só se TODOS os produtos do grupo são insumos.
+function grupoEhInsumo(linhas){
+  return !!linhas && linhas.length > 0 && linhas.every(l => ehInsumo(l.idGrupo));
+}
+function grupoMisturaInsumo(linhas){
+  return !!linhas && linhas.some(l => ehInsumo(l.idGrupo)) && linhas.some(l => !ehInsumo(l.idGrupo));
+}
+
+// Linha do grupo a partir das linhas de produto (já agregadas no modo atual) que passaram nos filtros.
+// Saldo/valor/consumo somados; cobertura = Σ saldoFilial ÷ Σ consumo diário da filial (mesma base do produto).
+// Unidades diferentes → NÃO soma saldo/consumo/cobertura (null) e guarda saldoBruto só para "tem saldo?".
+function somarGrupo(membros, grupo, chave){
+  const ms = (membros || []).slice();
+  const unidades = unidadesDoGrupo(ms);
+  const diferentes = unidades.length > 1;
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  const a = { tipo: 'grupo', chave: chave || ('g' + grupo.id), grupoEquiv: { id: grupo.id, nome: grupo.nome },
+    produto: grupo.nome, idProduto: null, membros: ms, nProdutos: ms.length,
+    unidades, unidadesDiferentes: diferentes, unidade: diferentes ? null : (ms[0] && ms[0].unidade) || '',
+    misturaInsumo: grupoMisturaInsumo(ms), diasConsumo: num(ms[0] && ms[0].diasConsumo) || 365,
+    valor: 0, saldoBruto: 0, nLocais: 0, locais: [], ultMov: null, ultEntrada: null, ultSaida: null };
+  const idsGsb = new Set(ms.map(m => String(m.idGrupo)));
+  a.idGrupo = idsGsb.size === 1 && ms[0] ? ms[0].idGrupo : null;
+  a.grupo = idsGsb.size === 1 && ms[0] ? ms[0].grupo : 'vários grupos';
+  let cf = 0, sf = 0;
+  const siglas = [], filiais = new Set();
+  for (const m of ms){
+    a.valor += num(m.valor) || 0;
+    a.saldoBruto += num(m.saldo) || 0;
+    a.nLocais += num(m.nLocais) || (m.locais ? m.locais.length : 1);
+    for (const x of m.locais || [m]) a.locais.push(x);
+    a.ultMov = maxIso(a.ultMov, m.ultMov); a.ultEntrada = maxIso(a.ultEntrada, m.ultEntrada); a.ultSaida = maxIso(a.ultSaida, m.ultSaida);
+    cf += num(m.consumoFilial) || 0; sf += num(m.saldoFilial) || 0;
+    for (const s of String(m.filialSigla || '').split('/')) if (s && !siglas.includes(s)) siglas.push(s);
+    if (m.filial != null) filiais.add(Number(m.filial));
+    if (m.variasFiliais) a.variasFiliais = true;
+  }
+  a.valor = Math.round(a.valor * 100) / 100;
+  a.saldoBruto = r6(a.saldoBruto);
+  a.filialSigla = siglas.join('/');
+  a.filial = filiais.size === 1 ? Array.from(filiais)[0] : null;
+  if (siglas.length > 1) a.variasFiliais = true;
+  if (a.locais.length === 1){
+    const u = a.locais[0];
+    a.idLocal = u.idLocal; a.local = u.local; a.siglaLocal = u.siglaLocal || null;
+  } else { a.idLocal = null; a.siglaLocal = null; a.local = a.nLocais + ' locais'; }
+  if (diferentes){
+    Object.assign(a, { saldo: null, custoMedio: null, consumo: null, consumoFilial: null, saldoFilial: null,
+      consumoAnual: null, consumoMensal: null, consumoMedio: null, coberturaDias: null,
+      baseConsumo: grupoEhInsumo(ms) ? 'ano' : 'mes' });
+    return a;
+  }
+  a.saldo = r6(a.saldoBruto);
+  a.custoMedio = a.saldo !== 0 ? a.valor / a.saldo : null;
+  a.consumo = 0;
+  a.consumoFilial = r6(cf); a.saldoFilial = r6(sf);
+  aplicarConsumo(a);
+  a.baseConsumo = grupoEhInsumo(ms) ? 'ano' : 'mes';
+  a.consumoMedio = a.baseConsumo === 'ano' ? a.consumoAnual : a.consumoMensal;
+  return a;
+}
+
+// Troca as linhas de produto de grupos ATIVOS por uma linha de grupo (por filial no modo "filial";
+// uma só no modo "produto"). Modo "local" não agrupa. A linha do grupo fica na posição do 1º membro.
+function agruparLinhas(linhas, idx, ver){
+  if (!idx || !idx.porProduto || ver === 'local') return (linhas || []).slice();
+  const out = [], baldes = new Map(), ehBalde = new Set();
+  for (const l of linhas || []){
+    const g = idx.porProduto.get(Number(l.idProduto));
+    if (!g || !g.ativo){ out.push(l); continue; }
+    const k = ver === 'filial' ? g.id + '|' + Number(l.filial) : String(g.id);
+    let b = baldes.get(k);
+    if (!b){ b = { g, k, membros: [] }; baldes.set(k, b); ehBalde.add(b); out.push(b); }
+    b.membros.push(l);
+  }
+  return out.map(x => ehBalde.has(x) ? somarGrupo(x.membros, x.g, 'g' + x.k) : x);
+}
+
+// Selo do grupo nas linhas de produto (agrupadas ou soltas). Altera as próprias linhas (cópias da agregação).
+function marcarGrupoEquiv(linhas, idx){
+  if (!idx || !idx.porProduto) return linhas;
+  for (const l of linhas || []){
+    const g = idx.porProduto.get(Number(l.idProduto));
+    if (g) l.grupoEquiv = { id: g.id, nome: g.nome };
+  }
+  return linhas;
+}
+
+// Busca: o produto passa se casar sozinho OU se nome do grupo + produto casarem (nome do grupo traz todos).
+function filtrarItensComGrupos(itens, f, idx){
+  const base = garantirConsumoFilial(itens);
+  if (!f.q || !idx || !idx.porProduto || !idx.porProduto.size) return base.filter(it => passaFiltrosLinha(it, f));
+  return base.filter(it => {
+    if (passaFiltrosLinha(it, f)) return true;
+    const g = idx.porProduto.get(Number(it.idProduto));
+    if (!g) return false;
+    return passaFiltrosLinha(Object.assign({}, it, { _busca: (it._busca || textoBusca(it)) + ' ' + normalizar(g.nome) }), f);
+  });
+}
+
+// Grupo com unidades diferentes: para "tem saldo?"/parados usa a soma bruta (não é exibida).
+function linhaParaEstado(l){
+  return l && l.tipo === 'grupo' && l.unidadesDiferentes ? Object.assign({}, l, { saldo: l.saldoBruto }) : l;
+}
+
+// aplicarFiltros + grupos: filtros por produto → agregação do modo → selo → (agrupar) → filtros de estado.
+function aplicarFiltrosComGrupos(itens, f, ver, refMs, idx, agrupar){
+  const base = filtrarItensComGrupos(itens, f, idx);
+  let linhas = ver === 'local' ? base.map(comoLinhaLocal) : ver === 'produto' ? agregarPorProduto(base) : agregarPorFilial(base);
+  marcarGrupoEquiv(linhas, idx);
+  if (agrupar && idx && ver !== 'local') linhas = agruparLinhas(linhas, idx, ver);
+  return linhas.filter(l => passaFiltrosEstado(linhaParaEstado(l), f, refMs));
+}
+
+// "Agrupar equivalentes" no hash: ligado por padrão; só "grupos=0" desliga (hash antigo → ligado).
+function agruparDeHash(hash){
+  return !/(^|[#&])grupos=0(&|$)/.test(String(hash || ''));
+}
+function hashComGrupos(h, agrupar){
+  const s = String(h || '#');
+  return agrupar ? s : s + (s.length > 1 ? '&' : '') + 'grupos=0';
+}
+
+// Validação do nome no cliente (o servidor valida de novo): apara, junta espaços, 2–80, único sem caixa.
+function validarNomeGrupo(nome, grupos, ignorarId){
+  const n = String(nome == null ? '' : nome).replace(/\s+/g, ' ').trim();
+  const tam = Array.from(n).length;
+  if (!n) return { ok: false, nome: n, erro: 'Informe o nome do grupo.' };
+  if (tam < 2) return { ok: false, nome: n, erro: 'O nome precisa ter pelo menos 2 caracteres.' };
+  if (tam > 80) return { ok: false, nome: n, erro: 'O nome pode ter no máximo 80 caracteres.' };
+  const k = n.toLocaleLowerCase('pt-BR');
+  const dup = (grupos || []).find(g => g && Number(g.id) !== Number(ignorarId)
+    && String(g.nome == null ? '' : g.nome).replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR') === k);
+  if (dup) return { ok: false, nome: n, erro: 'Já existe um grupo chamado “' + String(dup.nome).trim() + '”.' };
+  return { ok: true, nome: n, erro: '' };
+}
+
+// Seleção para criar grupo: 2–50 produtos distintos, nenhum em outro grupo. Se todos os já agrupados são
+// do MESMO grupo e há livres → sugere "Adicionar ao grupo existente".
+function validarSelecaoGrupo(ids, idx){
+  const produtos = [];
+  for (const v of ids || []){ const n = num(v); if (n !== null && !produtos.includes(n)) produtos.push(n); }
+  const agrupados = [], livres = [];
+  for (const id of produtos){
+    const g = idx && idx.porProduto ? idx.porProduto.get(id) : null;
+    if (g) agrupados.push({ idProduto: id, grupo: g }); else livres.push(id);
+  }
+  const ids1 = new Set(agrupados.map(a => a.grupo.id));
+  let sugestaoAdicionar = null;
+  if (agrupados.length && ids1.size === 1 && livres.length && agrupados[0].grupo.produtos.length + livres.length <= 50) sugestaoAdicionar = agrupados[0].grupo;
+  let erro = '';
+  if (produtos.length < 2) erro = 'Selecione pelo menos 2 produtos.';
+  else if (produtos.length > 50) erro = 'Um grupo pode ter no máximo 50 produtos.';
+  else if (agrupados.length === 1) erro = 'Um dos produtos já está no grupo “' + agrupados[0].grupo.nome + '”. Um produto só pode estar em um grupo.';
+  else if (agrupados.length > 1) erro = agrupados.length + ' produtos já estão em outros grupos. Um produto só pode estar em um grupo.';
+  return { ok: !erro, erro, produtos, livres, agrupados, sugestaoAdicionar };
+}
+
+// O que mostrar do recurso: r = { ok (GET respondeu), tabelaDisponivel, podeEditar, nGrupos, nAtivos }.
+// Não-admin: só consulta e só se houver grupos. Admin sem tabela: botão "Grupos" com o aviso; sem seleção.
+function estadoRecursoGrupos(r){
+  const ok = !!(r && r.ok), tab = ok && r.tabelaDisponivel !== false, adm = ok && !!r.podeEditar;
+  return {
+    botaoGrupos: adm || (tab && r.nGrupos > 0),
+    aviso: adm && !tab ? 'Grupos de produtos equivalentes ainda não foram habilitados no servidor.' : '',
+    selecionar: adm && tab,
+    editar: adm && tab,
+    toggle: tab && r.nAtivos > 0,
+  };
+}
+
+// Erro da API de grupos → texto em pt-BR para mostrar no modal (o servidor já manda 400/404/409 em pt-BR).
+function mensagemErroGrupos(e){
+  const st = e && num(e.status);
+  if (!st) return 'Não consegui falar com o servidor. Confira a conexão e tente de novo.';
+  if (st === 401) return 'Sua sessão expirou. Entre de novo no app Compras.';
+  if (st === 403) return 'Somente administradores podem alterar grupos.';
+  if (st === 503) return 'Grupos de produtos equivalentes ainda não foram habilitados no servidor.';
+  if (st >= 500) return 'O servidor não conseguiu gravar agora (erro ' + st + '). Tente de novo.';
+  return (e.message && e.message !== 'Erro na requisição' ? e.message : 'Não foi possível salvar') + (st === 409 || st === 400 || st === 404 ? '' : ' (erro ' + st + ').');
+}
+
+// Produtos distintos dos itens carregados: Map(idProduto → { idProduto, produto, unidade, idGrupo, grupo, saldo })
+function produtosDoEstoque(itens){
+  const m = new Map();
+  for (const it of itens || []){
+    const id = it ? num(it.idProduto) : null;
+    if (id === null) continue;
+    const p = m.get(id);
+    if (p) p.saldo += num(it.saldo) || 0;
+    else m.set(id, { idProduto: id, produto: it.produto, unidade: it.unidade, idGrupo: it.idGrupo, grupo: it.grupo, saldo: num(it.saldo) || 0 });
+  }
+  return m;
+}
+
+// "Adicionar produtos" ao grupo: busca por nome/código nos produtos carregados (sem os do próprio grupo).
+// Quem já está em outro grupo vem desabilitado com o nome do grupo. Livres primeiro; até `max`.
+function buscarProdutosParaGrupo(prods, q, idx, grupoId, max){
+  const toks = normalizar(q).split(' ').filter(Boolean);
+  if (!toks.length || (toks.join('').length < 2 && !/^\d+$/.test(toks[0]))) return [];
+  const out = [];
+  for (const p of prods.values()){
+    const alvo = normalizar([p.produto, p.grupo, p.idProduto].join(' '));
+    if (!toks.every(t => alvo.includes(t))) continue;
+    const g = idx && idx.porProduto ? idx.porProduto.get(p.idProduto) : null;
+    if (g && g.id === Number(grupoId)) continue;
+    out.push(Object.assign({}, p, { grupoAtual: g ? g.nome : null, desabilitado: !!g }));
+  }
+  const col = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+  out.sort((a, b) => (a.desabilitado - b.desabilitado) || col.compare(String(a.produto || ''), String(b.produto || '')));
+  return out.slice(0, max || 20);
+}
+
 /* ═════════════ TELA ═════════════ */
 
 const $ = id => document.getElementById(id);
 const S = Object.assign(estadoPadrao(), {
   itens: [], atualizadoEm: null, desatualizado: false, gruposExcluidos: [], diasConsumo: 365, consumoFonte: 'kardex-f_util',
   limite: POR_PAGINA, linhas: [],
+  // grupos de produtos equivalentes (GET /gsb/estoque/grupos; falha → painel normal, sem grupos)
+  grupos: [], gruposOk: false, gruposDisponivel: false, podeEditar: false, idxGrupos: indexarGrupos([], []),
+  agrupar: true, expandidos: new Set(), modoSelecao: false, selecao: new Set(),
 });
 let carregandoDados = false;
 
@@ -1177,6 +1583,7 @@ async function carregarSaldos(){
   const btn = $('btnAtualizar');
   btn.disabled = true; btn.textContent = 'Atualizando…';
   if (!S.itens.length) mostrar('carregando');
+  const pGrupos = carregarGrupos();   // em paralelo aos saldos; nunca derruba o painel
   try {
     const d = await api('/gsb/estoque/saldos');
     // proxy antigo (sem consumoFilial/saldoFilial) → calcula a base da filial aqui, sobre o payload completo
@@ -1184,6 +1591,7 @@ async function carregarSaldos(){
     S.consumoFonte = fonteConsumoDosItens(d.consumoFonte, S.itens);
     S.atualizadoEm = d.atualizadoEm; S.desatualizado = !!d.desatualizado;
     S.gruposExcluidos = d.gruposExcluidos || []; S.diasConsumo = d.diasConsumo || 365;
+    S.idxGrupos = indexarGrupos(S.grupos, S.itens);
     $('avisoErro').classList.add('hidden');
     montarOpcoes();
     mostrar('painel');
@@ -1205,6 +1613,27 @@ async function carregarSaldos(){
     carregandoDados = false;
     btn.disabled = false; btn.textContent = '↻ Atualizar';
   }
+  await pGrupos;
+  if (S.itens.length && !$('painel').classList.contains('hidden')) render();
+}
+
+// Lê os grupos. Erro / proxy antigo → mantém o que havia (na 1ª vez: sem grupos e sem nenhum controle).
+async function carregarGrupos(){
+  try {
+    const d = await api('/gsb/estoque/grupos');
+    S.grupos = Array.isArray(d.grupos) ? d.grupos : [];
+    S.gruposDisponivel = d.tabelaDisponivel !== false;
+    S.podeEditar = !!d.podeEditar;
+    S.gruposOk = true;
+  } catch (e){
+    if (e.status === 503 && S.gruposOk) S.gruposDisponivel = false;
+  }
+  S.idxGrupos = indexarGrupos(S.grupos, S.itens);
+  const pode = estadoRecursoGrupos(recursoGruposAtual()).selecionar;
+  if (!pode && S.modoSelecao) sairSelecao(false);
+}
+function recursoGruposAtual(){
+  return { ok: S.gruposOk, tabelaDisponivel: S.gruposDisponivel, podeEditar: S.podeEditar, nGrupos: S.grupos.length, nAtivos: S.idxGrupos.nAtivos };
 }
 
 function montarOpcoes(){
@@ -1288,19 +1717,24 @@ function chipsAtivos(){
   if (!S.f.saldo) c.push({ k: 'saldo', txt: 'Inclui itens sem saldo' });
   if (S.f.parados > 0) c.push({ k: 'parados', txt: 'Parados há ≥ ' + S.f.parados + ' d' });
   if (S.f.critico) c.push({ k: 'critico', txt: 'Só cobertura crítica (< 30 d)' });
+  if (!S.agrupar && estadoRecursoGrupos(recursoGruposAtual()).toggle) c.push({ k: 'agrupar', txt: 'Equivalentes soltos (sem agrupar)' });
   return c;
 }
 
 function render(){
   const ref = Date.now();
-  const linhas = aplicarFiltros(S.itens, S.f, S.ver, ref);
-  const semGrupo = S.f.grupo ? aplicarFiltros(S.itens, Object.assign({}, S.f, { grupo: '' }), S.ver, ref) : linhas;
+  const idx = S.idxGrupos, agrupar = S.agrupar && estadoRecursoGrupos(recursoGruposAtual()).toggle;
+  const linhas = aplicarFiltrosComGrupos(S.itens, S.f, S.ver, ref, idx, agrupar);
+  // "Valor por grupo" (grupos do GSB) sempre por produto, sem a linha do grupo equivalente
+  const semGrupo = aplicarFiltrosComGrupos(S.itens, Object.assign({}, S.f, { grupo: '' }), S.ver, ref, idx, false);
   S.linhas = ordenarLinhas(linhas, S.ord, S.dir);
+  for (const l of S.linhas) if (l.tipo === 'grupo') l.membros = ordenarLinhas(l.membros, S.ord, S.dir);
+  aplicarRecursoGrupos();
   renderChips();
   renderKpis(linhas, ref);
   renderGrupos(semGrupo);
   renderTabela();
-  const h = hashDeEstado(S);
+  const h = hashComGrupos(hashDeEstado(S), S.agrupar);
   if (location.hash !== h) history.replaceState(null, '', h);
 }
 
@@ -1316,7 +1750,7 @@ function renderChips(){
 
 function renderKpis(linhas, ref){
   const dias = diasParadoEfetivo(S.f);
-  const k = calcularKpis(linhas, dias, ref);
+  const k = calcularKpis(linhas.map(linhaParaEstado), dias, ref);   // grupo conta como UM item
   const nCrit = contarCriticos(linhas);
   const unid = S.ver === 'local' ? 'produto/local' : S.ver === 'filial' ? 'produto/filial' : 'produtos';
   const paradoAtivo = S.f.parados > 0;
@@ -1386,6 +1820,107 @@ function celula(l, campo){
   return '';
 }
 
+// ── linhas de grupo equivalente (desktop e celular) ──
+function iconeGrupo(){
+  return '<svg class="grp-icone" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8.6 11.4l2.8-2.8M7.2 9.4L5.6 11a2.6 2.6 0 003.7 3.7l1.5-1.6M12.8 10.6l1.6-1.6a2.6 2.6 0 00-3.7-3.7L9.2 6.9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+}
+// selo "🔗 Nome do grupo" num produto solto (toggle desligado, modo local ou grupo com 1 produto presente)
+function htmlSeloGrupo(l){
+  if (!l || !l.grupoEquiv) return '';
+  const n = l.grupoEquiv.nome;
+  return `<span class="selo-grupo" title="${esc('Produto do grupo equivalente “' + n + '”')}">${iconeGrupo()}<span class="sr-only">Grupo equivalente: </span><span class="selo-txt">${esc(n)}</span></span>`;
+}
+function textoUnidadesDiferentes(l){ return 'unidades diferentes (' + (l.unidades || []).join(', ') + ')'; }
+// linha de detalhe do grupo: grupo do GSB + avisos (unidades diferentes / mistura insumo × outros)
+function htmlSubGrupo(l){
+  const partes = [esc(l.grupo)];
+  if (l.misturaInsumo && !l.unidadesDiferentes) partes.push(`<span class="aviso-mistura" title="Insumos têm consumo anual e os outros itens, mensal. Como o grupo mistura os dois, o consumo do grupo é mostrado por mês.">grupo mistura insumo e outros itens: consumo mostrado por mês</span>`);
+  return partes.join(' · ');
+}
+// células da linha do grupo (somas); unidades diferentes → aviso no saldo e "—" no resto
+function celulaGrupo(l, campo){
+  const dif = l.unidadesDiferentes;
+  const titDif = 'Os produtos deste grupo usam ' + textoUnidadesDiferentes(l) + '. O painel não soma saldo, consumo nem cobertura; abra o grupo para ver cada produto.';
+  switch (campo){
+    case 'saldo':
+      return dif ? `<span class="aviso-unid" title="${esc(titDif)}"><span aria-hidden="true">⚠</span> ${esc(textoUnidadesDiferentes(l))}</span>` : celula(l, 'saldo');
+    case 'custoMedio':
+      return dif ? `<span class="muted" title="${esc(titDif)}">—</span>` : celula(l, 'custoMedio');
+    case 'consumoMedio':
+      return dif ? `<span class="muted" title="${esc(titDif)}" aria-label="${esc('Consumo médio: não somado, ' + textoUnidadesDiferentes(l))}">—</span>` : celula(l, 'consumoMedio');
+    case 'coberturaDias':
+      return dif ? `<span class="muted" title="${esc(titDif)}" aria-label="${esc('Cobertura: não calculada, ' + textoUnidadesDiferentes(l))}">—</span>` : htmlCobertura(l);
+  }
+  return celula(l, campo);
+}
+function htmlNomeGrupo(l, aberto, ref){
+  return `<button type="button" class="grp-toggle" data-tg="${esc(ref)}" aria-expanded="${aberto ? 'true' : 'false'}">`
+    + `<span class="grp-seta" aria-hidden="true">▸</span>${iconeGrupo()}`
+    + `<span class="grp-titulo"><span class="sr-only">Grupo equivalente: </span><span class="prod-nome">${esc(l.produto)}</span> <span class="selo-n">${esc(l.nProdutos)} ${l.nProdutos === 1 ? 'produto' : 'produtos'}</span></span></button>`
+    + `<div class="prod-grupo grp-sub">${htmlSubGrupo(l)}</div>`;
+}
+function linhaPorRef(ref){
+  const [i, j] = String(ref).split('.');
+  const l = S.linhas[Number(i)];
+  if (!l) return null;
+  if (j === undefined) return l.tipo === 'grupo' ? null : l;
+  return l.tipo === 'grupo' ? l.membros[Number(j)] || null : null;
+}
+function htmlCaixaSelecao(l){
+  if (!S.modoSelecao) return '';
+  const id = Number(l.idProduto), marcado = S.selecao.has(id);
+  return `<label class="sel-alvo"><input type="checkbox" data-sel="${esc(id)}"${marcado ? ' checked' : ''} aria-label="${esc('Selecionar ' + l.produto + ' (cód. ' + id + ')')}"></label>`;
+}
+function htmlProdutoCelula(l, membro){
+  return `<div class="prod-linha">${htmlCaixaSelecao(l)}<div class="prod-txt">${celula(l, 'produto')}${membro ? '' : htmlSeloGrupo(l)}</div></div>`;
+}
+function rotuloLinhaProduto(l, crit){
+  if (S.modoSelecao) return (S.selecao.has(Number(l.idProduto)) ? 'Desmarcar ' : 'Selecionar ') + l.produto;
+  return 'Abrir extrato de ' + l.produto + (crit ? ' (cobertura crítica)' : '');
+}
+function htmlLinhaTabela(l, i, cols){
+  if (l.tipo !== 'grupo') return htmlLinhaProdutoTabela(l, String(i), cols, false, false);
+  const ab = S.expandidos.has(l.chave), crit = ehCritico(l);
+  let h = `<tr class="grupo-linha${ab ? ' aberto' : ''}${crit ? ' critico' : ''}" data-g="${i}">`
+    + cols.map(c => `<td class="${c.num ? 'num' : ''} col-${c.campo}">${c.campo === 'produto' ? htmlNomeGrupo(l, ab, String(i)) : celulaGrupo(l, c.campo)}</td>`).join('') + '</tr>';
+  if (ab) h += l.membros.map((m, j) => htmlLinhaProdutoTabela(m, i + '.' + j, cols, true, j === l.membros.length - 1)).join('');
+  return h;
+}
+function htmlLinhaProdutoTabela(l, ref, cols, membro, ultimo){
+  const crit = ehCritico(l);
+  const cls = [membro ? 'membro' : '', ultimo ? 'ultimo' : '', crit ? 'critico' : '', S.modoSelecao && S.selecao.has(Number(l.idProduto)) ? 'selecionada' : ''].filter(Boolean).join(' ');
+  return `<tr tabindex="0" data-i="${ref}"${cls ? ` class="${cls}"` : ''} aria-label="${esc(rotuloLinhaProduto(l, crit))}">${cols.map(c => `<td class="${c.num ? 'num' : ''} col-${c.campo}">${c.campo === 'produto' ? htmlProdutoCelula(l, membro) : celula(l, c.campo)}</td>`).join('')}</tr>`;
+}
+function htmlCardProduto(l, ref, membro){
+  const e = estadoCobertura(l);
+  const sel = S.modoSelecao && S.selecao.has(Number(l.idProduto));
+  return `<div class="item-card${membro ? ' membro-card' : ''}${e.critico ? ' critico' : ''}${sel ? ' selecionada' : ''}" role="button" tabindex="0" data-i="${ref}" aria-label="${esc(rotuloLinhaProduto(l, e.critico) + ' — cobertura ' + e.txt + (e.critico ? ', crítico' : ''))}">
+        <div class="ic-topo">${htmlCaixaSelecao(l)}<div class="ic-nome"><div class="prod-nome">${esc(l.produto)}</div><div class="prod-grupo">${esc(l.grupo)} · cód. ${esc(l.idProduto)}</div>${membro ? '' : htmlSeloGrupo(l)}</div>${htmlCobertura(l)}</div>
+        ${membro ? '' : `<div class="ic-local">${celula(l, 'local')}</div>`}
+        <div class="item-card-grid">
+          <div><span class="k">Saldo</span><span class="v">${esc(fmtNum(l.saldo))} <span class="muted">${esc(l.unidade || '')}</span></span></div>
+          <div><span class="k">Valor</span><span class="v">${esc(fmtMoeda(l.valor))}</span></div>
+          <div><span class="k">Consumo médio ${esc(subCabecalhoConsumo(S.ver))}</span><span class="v">${celula(l, 'consumoMedio')}</span></div>
+          <div><span class="k">Última saída</span><span class="v">${esc(fmtData(l.ultSaida))}</span></div>
+        </div></div>`;
+}
+function htmlCardGrupo(l, i){
+  const ab = S.expandidos.has(l.chave), crit = ehCritico(l), dif = l.unidadesDiferentes;
+  const idM = 'gm-' + i;
+  return `<div class="item-card grupo-card${crit ? ' critico' : ''}${ab ? ' aberto' : ''}" data-g="${i}">
+        <div class="ic-topo"><div class="ic-nome"><div class="grp-titulo-card">${iconeGrupo()}<span class="sr-only">Grupo equivalente: </span><span class="prod-nome">${esc(l.produto)}</span> <span class="selo-n">${esc(l.nProdutos)} ${l.nProdutos === 1 ? 'produto' : 'produtos'}</span></div><div class="prod-grupo">${htmlSubGrupo(l)}</div></div>${celulaGrupo(l, 'coberturaDias')}</div>
+        <div class="ic-local">${celula(l, 'local')}</div>
+        <div class="item-card-grid">
+          <div class="${dif ? 'span2' : ''}"><span class="k">Saldo somado</span><span class="v">${celulaGrupo(l, 'saldo')}</span></div>
+          <div><span class="k">Valor somado</span><span class="v">${esc(fmtMoeda(l.valor))}</span></div>
+          <div><span class="k">Consumo médio ${esc(subCabecalhoConsumo(S.ver))}</span><span class="v">${celulaGrupo(l, 'consumoMedio')}</span></div>
+          <div><span class="k">Última saída</span><span class="v">${esc(fmtData(l.ultSaida))}</span></div>
+        </div>
+        <button type="button" class="grp-toggle-card" data-tg="${i}" aria-expanded="${ab ? 'true' : 'false'}" aria-controls="${idM}"><span class="grp-seta" aria-hidden="true">▸</span>${ab ? 'Ocultar os produtos' : 'Ver os ' + esc(l.nProdutos) + ' produtos'}</button>
+        <div class="grp-membros" id="${idM}"${ab ? '' : ' hidden'}>${ab ? l.membros.map((m, j) => htmlCardProduto(m, i + '.' + j, true)).join('') : ''}</div>
+      </div>`;
+}
+
 function renderTabela(){
   const cols = colunasAtivas();
   if (!cols.some(c => c.campo === S.ord)){ S.ord = 'valor'; S.dir = 'desc'; }
@@ -1409,23 +1944,8 @@ function renderTabela(){
     $('corpo').innerHTML = `<tr><td colspan="${cols.length}">${vazio}</td></tr>`;
     $('cardsLista').innerHTML = vazio;
   } else {
-    $('corpo').innerHTML = pag.map((l, i) => {
-      const crit = ehCritico(l);
-      return `<tr tabindex="0" data-i="${i}"${crit ? ' class="critico"' : ''} aria-label="${esc('Abrir extrato de ' + l.produto + (crit ? ' (cobertura crítica)' : ''))}">${cols.map(c => `<td class="${c.num ? 'num' : ''} col-${c.campo}">${celula(l, c.campo)}</td>`).join('')}</tr>`;
-    }).join('');
-    $('cardsLista').innerHTML = pag.map((l, i) => {
-      const e = estadoCobertura(l);
-      const local = celula(l, 'local');
-      return `<div class="item-card${e.critico ? ' critico' : ''}" role="button" tabindex="0" data-i="${i}" aria-label="${esc('Abrir extrato de ' + l.produto + ' — cobertura ' + e.txt + (e.critico ? ', crítico' : ''))}">
-        <div class="ic-topo"><div class="ic-nome"><div class="prod-nome">${esc(l.produto)}</div><div class="prod-grupo">${esc(l.grupo)} · cód. ${esc(l.idProduto)}</div></div>${htmlCobertura(l)}</div>
-        <div class="ic-local">${local}</div>
-        <div class="item-card-grid">
-          <div><span class="k">Saldo</span><span class="v">${esc(fmtNum(l.saldo))} <span class="muted">${esc(l.unidade || '')}</span></span></div>
-          <div><span class="k">Valor</span><span class="v">${esc(fmtMoeda(l.valor))}</span></div>
-          <div><span class="k">Consumo médio ${esc(subCabecalhoConsumo(S.ver))}</span><span class="v">${celula(l, 'consumoMedio')}</span></div>
-          <div><span class="k">Última saída</span><span class="v">${esc(fmtData(l.ultSaida))}</span></div>
-        </div></div>`;
-    }).join('');
+    $('corpo').innerHTML = pag.map((l, i) => htmlLinhaTabela(l, i, cols)).join('');
+    $('cardsLista').innerHTML = pag.map((l, i) => l.tipo === 'grupo' ? htmlCardGrupo(l, i) : htmlCardProduto(l, String(i), false)).join('');
   }
   $('btnMais').classList.toggle('hidden', total <= S.limite);
   $('btnMais').textContent = `Mostrar mais (${fmtNum(Math.min(POR_PAGINA, total - S.limite), 0)})`;
@@ -1468,12 +1988,12 @@ $('fParados').addEventListener('change', e => {
 });
 $('fParadosN').addEventListener('input', e => { const n = parseInt(e.target.value, 10); S.f.parados = n > 0 ? Math.min(n, 9999) : 0; mudou(); });
 document.querySelectorAll('[data-ver]').forEach(b => b.addEventListener('click', () => { S.ver = b.dataset.ver; aplicarEstadoNosControles(); mudou(); }));
-function limparFiltros(){ const p = estadoPadrao(); S.f = p.f; aplicarEstadoNosControles(); mudou(); }
+function limparFiltros(){ const p = estadoPadrao(); S.f = p.f; S.agrupar = true; aplicarEstadoNosControles(); mudou(); }
 $('btnLimpar').addEventListener('click', () => { limparFiltros(); $('fBusca').focus(); });
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('[data-chip]'); if (!b) return;
   const k = b.dataset.chip;
-  if (k === 'saldo') S.f.saldo = true; else if (k === 'parados') S.f.parados = 0; else if (k === 'critico') S.f.critico = false; else { S.f[k] = ''; if (k === 'filial') S.f.local = ''; }
+  if (k === 'saldo') S.f.saldo = true; else if (k === 'parados') S.f.parados = 0; else if (k === 'critico') S.f.critico = false; else if (k === 'agrupar') S.agrupar = true; else { S.f[k] = ''; if (k === 'filial') S.f.local = ''; }
   aplicarEstadoNosControles(); mudou();
 });
 $('kpis').addEventListener('click', e => {
@@ -1504,14 +2024,32 @@ $('cabecalho').addEventListener('click', e => {
 $('ordMobile').addEventListener('change', e => { S.ord = e.target.value; S.dir = tipoCampo(S.ord) === 'texto' ? 'asc' : 'desc'; mudou(); });
 $('dirMobile').addEventListener('click', () => { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; mudou(); });
 $('btnMais').addEventListener('click', () => { S.limite += POR_PAGINA; render(); });
-$('btnCsv').addEventListener('click', () => baixar('estoque-uso-' + dataLocalIso() + '.csv', gerarCsv(S.linhas, S.ver)));
+$('btnCsv').addEventListener('click', () => baixar('estoque-uso-' + dataLocalIso() + '.csv', gerarCsvGrupos(S.linhas, S.ver)));
 $('painel').addEventListener('click', e => {
   if (e.target.closest('[data-acao="limpar"]')){ limparFiltros(); $('tTabela').focus(); }
   else if (e.target.closest('[data-acao="atualizar"]')) carregarSaldos();
 });
+// Clique/Enter/Espaço na lista: caixa de seleção, abrir/fechar grupo, selecionar (modo seleção) ou extrato.
+// A linha do grupo não abre extrato; as linhas dos produtos (soltos ou do grupo) abrem.
 function abrirDaLista(e){
-  const el = e.target.closest('#corpo tr[data-i], #cardsLista .item-card[data-i]'); if (!el) return;
-  const l = S.linhas[Number(el.dataset.i)]; if (l) abrirExtrato(l, el);
+  const cont = e.currentTarget, t = e.target;
+  const cx = t.closest('[data-sel]');
+  if (cx){ alternarSelecao(Number(cx.dataset.sel), cx.checked, cont, `[data-sel="${cx.dataset.sel}"]`); return; }
+  if (t.closest('.sel-alvo')) return;   // o clique no rótulo chega de novo como clique na caixa
+  const tg = t.closest('[data-tg]');
+  if (tg){ alternarGrupo(tg.dataset.tg, cont); return; }
+  const el = t.closest('[data-i]');
+  if (!el){ const gl = t.closest('tr[data-g]'); if (gl) alternarGrupo(gl.dataset.g, cont); return; }
+  const l = linhaPorRef(el.dataset.i); if (!l) return;
+  if (S.modoSelecao){ alternarSelecao(Number(l.idProduto), !S.selecao.has(Number(l.idProduto)), cont, `[data-i="${el.dataset.i}"]`); return; }
+  abrirExtrato(l, el);
+}
+// expande/recolhe (lembrado durante a sessão da página); o foco volta ao botão do grupo
+function alternarGrupo(ref, cont){
+  const l = S.linhas[Number(ref)]; if (!l || l.tipo !== 'grupo') return;
+  if (S.expandidos.has(l.chave)) S.expandidos.delete(l.chave); else S.expandidos.add(l.chave);
+  renderTabela();
+  const b = cont.querySelector(`[data-tg="${CSS.escape(String(ref))}"]`); if (b) b.focus();
 }
 $('corpo').addEventListener('click', abrirDaLista);
 $('cardsLista').addEventListener('click', abrirDaLista);
@@ -1520,9 +2058,338 @@ $('cardsLista').addEventListener('click', abrirDaLista);
 }));
 window.addEventListener('hashchange', () => {
   const e = estadoDeHash(location.hash);
-  Object.assign(S, { f: e.f, ver: e.ver, ord: e.ord, dir: e.dir });
+  Object.assign(S, { f: e.f, ver: e.ver, ord: e.ord, dir: e.dir, agrupar: agruparDeHash(location.hash) });
   if (S.itens.length){ aplicarEstadoNosControles(); mudou(); }
 });
+
+/* ═════════════ GRUPOS EQUIVALENTES: controles, seleção e modal ═════════════ */
+// O servidor é quem manda (403 para não-admin); aqui só se escondem os controles.
+function aplicarRecursoGrupos(){
+  const r = estadoRecursoGrupos(recursoGruposAtual());
+  $('gruposBarra').classList.toggle('hidden', !(r.botaoGrupos || r.toggle));
+  $('btnGrupos').classList.toggle('hidden', !r.botaoGrupos);
+  $('nGrupos').textContent = S.grupos.length ? '(' + S.grupos.length + ')' : '';
+  $('gruposAviso').textContent = r.aviso;
+  $('gruposAviso').classList.toggle('hidden', !r.aviso);
+  $('btnSelecionar').classList.toggle('hidden', !r.selecionar);
+  $('btnSelecionar').setAttribute('aria-pressed', S.modoSelecao ? 'true' : 'false');
+  $('fAgrupar').classList.toggle('hidden', !r.toggle);
+  $('fAgrupar').setAttribute('aria-pressed', S.agrupar ? 'true' : 'false');
+  $('notaLocal').classList.toggle('hidden', !(r.toggle && S.ver === 'local'));
+  $('barraSelecao').classList.toggle('hidden', !S.modoSelecao);
+  document.body.classList.toggle('com-selecao', S.modoSelecao);
+  atualizarBarraSelecao();
+}
+function atualizarBarraSelecao(){
+  const n = S.selecao.size;
+  $('selContador').textContent = n ? (n === 1 ? '1 selecionado' : n + ' selecionados') : 'Toque nos produtos para selecionar';
+  $('btnAgrupar').disabled = n < 2;
+  $('btnAgrupar').title = n < 2 ? 'Selecione pelo menos 2 produtos' : '';
+}
+function alternarSelecao(id, marcar, cont, seletorFoco){
+  if (!S.modoSelecao || !Number.isFinite(id)) return;
+  if (marcar) S.selecao.add(id); else S.selecao.delete(id);
+  renderTabela(); atualizarBarraSelecao();
+  const el = cont && seletorFoco ? cont.querySelector(seletorFoco) : null; if (el) el.focus();
+}
+function entrarSelecao(){
+  if (!estadoRecursoGrupos(recursoGruposAtual()).selecionar) return;
+  S.modoSelecao = true; S.selecao.clear();
+  aplicarRecursoGrupos(); renderTabela();
+}
+function sairSelecao(redesenhar){
+  S.modoSelecao = false; S.selecao.clear();
+  if (redesenhar !== false){ aplicarRecursoGrupos(); renderTabela(); }
+}
+let tAviso = null;
+function anunciar(txt){
+  $('avisoGrupos').textContent = txt;
+  clearTimeout(tAviso); tAviso = setTimeout(() => { $('avisoGrupos').textContent = ''; }, 8000);
+}
+
+// ── modal (Agrupar… e Grupos) ──
+const M = { tipo: '', origem: null, ocupado: false, erro: '', ok: '', nome: '', tentou: false, sel: [],
+  abertoId: null, acao: null, rascunho: '', busca: '', prods: new Map() };
+
+function modalGruposAberto(){ return !$('gFundo').classList.contains('hidden'); }
+function abrirModalGrupos(tipo, origem){
+  Object.assign(M, { tipo, origem, ocupado: false, erro: '', ok: '', tentou: false, acao: null, rascunho: '', busca: '', prods: produtosDoEstoque(S.itens) });
+  if (tipo === 'agrupar'){ M.sel = Array.from(S.selecao); M.nome = ''; }
+  $('gFundo').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  renderModalGrupos(tipo === 'agrupar' ? 'nome' : 'fechar');
+  if (tipo === 'gerenciar') carregarGrupos().then(() => { if (modalGruposAberto() && M.tipo === 'gerenciar'){ renderModalGrupos(); render(); } });
+}
+function fecharModalGrupos(){
+  $('gFundo').classList.add('hidden');
+  document.body.style.overflow = '';
+  M.tipo = '';
+  const o = M.origem && document.body.contains(M.origem) && M.origem.offsetParent !== null ? M.origem : $('btnGrupos');
+  if (o && o.offsetParent !== null) o.focus();
+}
+// redesenha o corpo; o foco volta ao elemento com o mesmo data-foco (ou ao pedido)
+function renderModalGrupos(foco){
+  const ativo = document.activeElement && $('gModal').contains(document.activeElement) ? document.activeElement.getAttribute('data-foco') : null;
+  const r = estadoRecursoGrupos(recursoGruposAtual());
+  if (M.tipo === 'agrupar'){
+    $('gTitulo').textContent = 'Agrupar produtos equivalentes';
+    $('gSub').textContent = 'Produtos que se compram um ou outro (muda só a marca) aparecem numa linha só, com saldo e consumo somados.';
+    $('gCorpo').innerHTML = htmlModalAgrupar();
+  } else {
+    $('gTitulo').textContent = 'Grupos de produtos equivalentes';
+    $('gSub').textContent = r.editar ? 'Renomeie, troque produtos ou exclua grupos.' : 'Consulta dos grupos. Somente administradores alteram.';
+    $('gCorpo').innerHTML = htmlModalGerenciar(r);
+  }
+  const alvo = foco || ativo;
+  const el = alvo ? $('gModal').querySelector(`[data-foco="${CSS.escape(alvo)}"]`) : null;
+  if (el){ el.focus(); if (el.tagName === 'INPUT' && el.type === 'text' && document.activeElement === el){ const n = el.value.length; try { el.setSelectionRange(n, n); } catch (_){ } } }
+  else if (foco === 'fechar' || !$('gModal').contains(document.activeElement)) $('gFechar').focus();
+}
+function htmlMsgsModal(){
+  return (M.erro ? `<div class="erro g-erro" role="alert">${esc(M.erro)}</div>` : '')
+    + `<p class="g-ok" role="status" aria-live="polite">${M.ok ? '<span aria-hidden="true">✓ </span>' + esc(M.ok) : ''}</p>`;
+}
+function nomeProdutoModal(id){
+  const p = M.prods.get(Number(id));
+  return p ? p.produto : 'cód. ' + id + ' (fora do estoque carregado)';
+}
+function htmlContadorNome(txt, id){
+  const n = Array.from(String(txt || '')).length;
+  return `<span class="contador-nome${n > 80 ? ' excedido' : ''}" id="${id}" aria-live="off">${n}/80</span>`;
+}
+function htmlModalAgrupar(){
+  const v = validarSelecaoGrupo(M.sel, S.idxGrupos);
+  const nv = validarNomeGrupo(M.nome, S.grupos);
+  const linhas = M.sel.map(id => M.prods.get(id) || { idProduto: id, produto: nomeProdutoModal(id), unidade: '' });
+  const unid = unidadesDoGrupo(linhas);
+  const erroNome = M.tentou && !nv.ok ? nv.erro : '';
+  let h = `<form id="gFormNovo" class="g-form" novalidate>
+    <label for="gNome">Nome do grupo <span class="obrig">(obrigatório)</span></label>
+    <input id="gNome" type="text" data-foco="nome" maxlength="120" autocomplete="off" value="${esc(M.nome)}" placeholder="Ex.: Fungicida clorotalonil" aria-describedby="gNomeAjuda gNomeErro"${erroNome ? ' aria-invalid="true"' : ''} required>
+    <div class="campo-rodape"><span id="gNomeAjuda" class="muted">De 2 a 80 caracteres. Use o nome do produto, sem a marca.</span>${htmlContadorNome(M.nome, 'gNomeCont')}</div>
+    <p class="campo-erro" id="gNomeErro">${esc(erroNome)}</p>
+    <h3 class="g-h3">Produtos selecionados (${linhas.length})</h3>
+    <ul class="g-lista">`;
+  for (const p of linhas){
+    const g = S.idxGrupos.porProduto.get(Number(p.idProduto));
+    h += `<li class="g-prod${g ? ' em-outro' : ''}"><div class="g-prod-txt"><span class="prod-nome">${esc(p.produto)}</span><span class="muted">cód. ${esc(p.idProduto)}${p.unidade ? ' · ' + esc(p.unidade) : ''}${g ? ' · <strong class="txt-verm">já está no grupo “' + esc(g.nome) + '”</strong>' : ''}</span></div>`
+      + `<button type="button" class="btn-x" data-g-acao="tirar" data-id="${esc(p.idProduto)}" data-foco="tirar-${esc(p.idProduto)}" aria-label="${esc('Tirar ' + p.produto + ' da seleção')}"${M.ocupado ? ' disabled' : ''}>✕</button></li>`;
+  }
+  h += '</ul>';
+  if (v.agrupados.length){
+    h += `<div class="g-aviso g-aviso-erro"><p>${esc(v.erro)}</p>`;
+    if (v.sugestaoAdicionar){
+      const g = v.sugestaoAdicionar;
+      h += `<button type="button" class="btn-ghost btn-sm" data-g-acao="adicionar-existente" data-foco="add-existente"${M.ocupado ? ' disabled' : ''}>Adicionar ${v.livres.length === 1 ? 'o outro produto' : 'os outros ' + v.livres.length + ' produtos'} ao grupo existente “${esc(g.nome)}”</button>`;
+    } else h += '<p class="muted">Tire da seleção os produtos que já estão em outro grupo, ou altere o grupo deles em “Grupos”.</p>';
+    h += '</div>';
+  } else if (!v.ok){
+    h += `<p class="g-aviso">${esc(v.erro)}</p>`;
+  }
+  if (unid.length > 1) h += `<p class="g-aviso"><span aria-hidden="true">⚠</span> Unidades diferentes (${esc(unid.join(', '))}). Dá para criar o grupo, mas o painel não soma saldo, consumo nem cobertura: mostra cada produto separado dentro do grupo.</p>`;
+  h += htmlMsgsModal();
+  h += `<div class="g-rodape"><button type="submit" class="btn-primary" data-foco="salvar"${M.ocupado || !v.ok ? ' disabled' : ''}>${M.ocupado ? '<span class="spinner-inline" aria-hidden="true"></span>Criando…' : 'Criar grupo'}</button>`
+    + `<button type="button" class="btn-ghost" data-g-acao="fechar"${M.ocupado ? ' disabled' : ''}>Cancelar</button></div></form>`;
+  return h;
+}
+// cobertura atual de cada grupo (todas as filiais, sem filtros de tela)
+function linhasGrupoResumo(){
+  const f = Object.assign(estadoPadrao().f, { saldo: false });
+  const m = new Map();
+  for (const l of aplicarFiltrosComGrupos(S.itens, f, 'produto', Date.now(), S.idxGrupos, true)) if (l.tipo === 'grupo') m.set(l.grupoEquiv.id, l);
+  return m;
+}
+function htmlModalGerenciar(r){
+  let h = '';
+  if (r.aviso) h += `<p class="g-aviso" role="note"><span aria-hidden="true">⚠</span> ${esc(r.aviso)} Quando as tabelas forem criadas, o recurso liga sozinho.</p>`;
+  h += htmlMsgsModal();
+  const grupos = S.idxGrupos ? Array.from(S.idxGrupos.porId.values()) : [];
+  if (!grupos.length){
+    h += `<div class="estado"><h3>Nenhum grupo criado ainda</h3><p>${r.editar ? 'Na lista, toque em <strong>Selecionar</strong>, marque 2 ou mais produtos equivalentes e toque em <strong>Agrupar…</strong>.' : 'Quando um administrador agrupar produtos equivalentes, eles aparecem aqui.'}</p></div>`;
+    return h;
+  }
+  const res = linhasGrupoResumo();
+  h += '<ul class="g-grupos">';
+  for (const g of grupos){
+    const ab = M.abertoId === g.id, lr = res.get(g.id);
+    const cob = !g.ativo ? '<span class="muted">menos de 2 produtos no estoque: aparecem soltos</span>'
+      : lr && lr.unidadesDiferentes ? `<span class="aviso-unid"><span aria-hidden="true">⚠</span> ${esc(textoUnidadesDiferentes(lr))}</span>`
+      : lr ? htmlCobertura(lr) : '';
+    h += `<li class="g-item${ab ? ' aberto' : ''}"><button type="button" class="g-item-cab" data-g-acao="abrir" data-id="${g.id}" data-foco="cab-${g.id}" aria-expanded="${ab}" aria-controls="gi-${g.id}">`
+      + `<span class="grp-seta" aria-hidden="true">▸</span>${iconeGrupo()}<span class="g-item-nome"><span class="prod-nome">${esc(g.nome)}</span><span class="selo-n">${g.produtos.length} ${g.produtos.length === 1 ? 'produto' : 'produtos'}</span></span><span class="g-item-cob">${cob}</span></button>`;
+    h += `<div class="g-item-corpo" id="gi-${g.id}"${ab ? '' : ' hidden'}>${ab ? htmlCorpoGrupo(g, r) : ''}</div></li>`;
+  }
+  return h + '</ul>';
+}
+function htmlCorpoGrupo(g, r){
+  const a = M.acao && M.acao.id === g.id ? M.acao : null, dis = M.ocupado ? ' disabled' : '';
+  let h = '<ul class="g-lista">';
+  for (const id of g.produtos){
+    const p = M.prods.get(id), nome = nomeProdutoModal(id);
+    h += `<li class="g-prod"><div class="g-prod-txt"><span class="prod-nome">${esc(nome)}</span><span class="muted">cód. ${esc(id)}${p && p.unidade ? ' · ' + esc(p.unidade) : ''}${p ? ' · saldo ' + esc(fmtNum(p.saldo)) : ''}</span></div>`;
+    if (r.editar) h += `<button type="button" class="btn-x" data-g-acao="remover" data-id="${g.id}" data-prod="${esc(id)}" data-foco="rem-${esc(id)}" aria-label="${esc('Remover ' + nome + ' do grupo')}"${dis}>✕</button>`;
+    h += '</li>';
+    if (a && a.tipo === 'remover' && a.idProduto === id){
+      h += `<li class="g-confirma"><p>Remover <strong>${esc(nome)}</strong> do grupo? Ele volta a aparecer solto na lista.</p><div class="g-botoes">`
+        + `<button type="button" class="btn-perigo btn-sm" data-g-acao="remover-ok" data-id="${g.id}" data-prod="${esc(id)}" data-foco="rem-ok"${dis}>${M.ocupado ? 'Removendo…' : 'Remover'}</button>`
+        + `<button type="button" class="btn-ghost btn-sm" data-g-acao="cancelar" data-foco="rem-cancelar"${dis}>Cancelar</button></div></li>`;
+    }
+  }
+  h += '</ul>';
+  if (g.produtos.length < 2) h += '<p class="muted g-nota">Com menos de 2 produtos o grupo não junta linhas. Adicione outro produto ou exclua o grupo.</p>';
+  if (!r.editar) return h;
+  if (a && a.tipo === 'renomear'){
+    const nv = validarNomeGrupo(M.rascunho, S.grupos, g.id), erro = M.tentou && !nv.ok ? nv.erro : '';
+    h += `<form class="g-form g-inline" data-g-form="renomear" data-id="${g.id}" novalidate>
+      <label for="gRenomear">Novo nome</label>
+      <input id="gRenomear" type="text" data-foco="renomear" maxlength="120" autocomplete="off" value="${esc(M.rascunho)}" aria-describedby="gRenErro"${erro ? ' aria-invalid="true"' : ''}>
+      <div class="campo-rodape"><span class="campo-erro" id="gRenErro">${esc(erro)}</span>${htmlContadorNome(M.rascunho, 'gRenCont')}</div>
+      <div class="g-botoes"><button type="submit" class="btn-primary btn-sm" data-foco="ren-ok"${dis}>${M.ocupado ? 'Salvando…' : 'Salvar'}</button><button type="button" class="btn-ghost btn-sm" data-g-acao="cancelar"${dis}>Cancelar</button></div></form>`;
+  } else if (a && a.tipo === 'adicionar'){
+    h += `<form class="g-form g-inline" data-g-form="busca" novalidate role="search">
+      <label for="gBusca">Adicionar produtos: busque por nome ou código</label>
+      <input id="gBusca" type="search" data-foco="busca" autocomplete="off" enterkeyhint="search" value="${esc(M.busca)}" aria-controls="gResultados">
+      </form><div id="gResultados" class="g-resultados">${htmlResultadosBusca(g)}</div>
+      <div class="g-botoes"><button type="button" class="btn-ghost btn-sm" data-g-acao="cancelar" data-foco="add-fim">Concluir</button></div>`;
+  } else if (a && a.tipo === 'excluir'){
+    h += `<div class="g-confirma"><p>Excluir o grupo <strong>“${esc(g.nome)}”</strong>? Os ${g.produtos.length} produtos voltam a aparecer soltos na lista. Os produtos e o estoque não mudam.</p><div class="g-botoes">`
+      + `<button type="button" class="btn-perigo btn-sm" data-g-acao="excluir-ok" data-id="${g.id}" data-foco="exc-ok"${dis}>${M.ocupado ? 'Excluindo…' : 'Excluir grupo “' + esc(g.nome) + '”'}</button>`
+      + `<button type="button" class="btn-ghost btn-sm" data-g-acao="cancelar" data-foco="exc-cancelar"${dis}>Cancelar</button></div></div>`;
+  } else {
+    h += `<div class="g-botoes g-acoes-grupo">
+      <button type="button" class="btn-ghost btn-sm" data-g-acao="renomear" data-id="${g.id}" data-foco="ren-${g.id}"${dis}>Renomear</button>
+      <button type="button" class="btn-ghost btn-sm" data-g-acao="adicionar" data-id="${g.id}" data-foco="add-${g.id}"${dis}>Adicionar produtos</button>
+      <button type="button" class="btn-ghost btn-sm btn-perigo-ghost" data-g-acao="excluir" data-id="${g.id}" data-foco="exc-${g.id}"${dis}>Excluir grupo</button></div>`;
+  }
+  return h;
+}
+function htmlResultadosBusca(g){
+  if (!normalizar(M.busca)) return '<p class="muted">Digite parte do nome ou o código do produto.</p>';
+  const res = buscarProdutosParaGrupo(M.prods, M.busca, S.idxGrupos, g.id, 20);
+  if (!res.length) return '<p class="muted" role="status">Nenhum produto encontrado no estoque carregado.</p>';
+  const dis = M.ocupado ? ' disabled' : '';
+  return `<p class="sr-only" role="status">${res.length} produtos encontrados</p><ul class="g-lista">` + res.map(p => `<li class="g-prod${p.desabilitado ? ' em-outro' : ''}"><div class="g-prod-txt"><span class="prod-nome">${esc(p.produto)}</span><span class="muted">cód. ${esc(p.idProduto)}${p.unidade ? ' · ' + esc(p.unidade) : ''}${p.grupoAtual ? ' · no grupo “' + esc(p.grupoAtual) + '”' : ''}</span></div>`
+    + `<button type="button" class="btn-ghost btn-sm" data-g-acao="add" data-id="${g.id}" data-prod="${esc(p.idProduto)}" data-foco="addp-${esc(p.idProduto)}"${p.desabilitado ? ' disabled title="Já está em outro grupo"' : dis} aria-label="${esc((p.desabilitado ? 'Indisponível: ' : 'Adicionar ') + p.produto + (p.grupoAtual ? ' (já está no grupo ' + p.grupoAtual + ')' : ''))}">${p.desabilitado ? 'Em outro grupo' : '+ Adicionar'}</button></li>`).join('') + '</ul>';
+}
+
+// gravação comum: estados de carregando, erro dentro do modal (sem perder o que foi digitado), recarga
+async function gravarGrupo(caminho, metodo, corpo, okTxt, focoDepois, aoTerminar){
+  if (M.ocupado) return;
+  M.ocupado = true; M.erro = ''; M.ok = '';
+  renderModalGrupos();
+  try {
+    await api(caminho, { method: metodo, body: corpo ? JSON.stringify(corpo) : undefined });
+    await carregarGrupos();
+    M.prods = produtosDoEstoque(S.itens);
+    M.ocupado = false;
+    if (aoTerminar) aoTerminar();
+    M.ok = okTxt;
+    render();
+    if (modalGruposAberto()) renderModalGrupos(focoDepois);
+    return true;
+  } catch (e){
+    M.ocupado = false;
+    if (e.status === 503) S.gruposDisponivel = false;
+    M.erro = mensagemErroGrupos(e);
+    if (modalGruposAberto()) renderModalGrupos();
+    aplicarRecursoGrupos();
+    return false;
+  }
+}
+async function criarGrupo(){
+  M.tentou = true;
+  const v = validarSelecaoGrupo(M.sel, S.idxGrupos), nv = validarNomeGrupo(M.nome, S.grupos);
+  if (!nv.ok || !v.ok){ M.erro = ''; renderModalGrupos(!nv.ok ? 'nome' : null); return; }
+  const ok = await gravarGrupo('/gsb/estoque/grupos', 'POST', { nome: nv.nome, produtos: v.produtos },
+    'Grupo “' + nv.nome + '” criado com ' + v.produtos.length + ' produtos.', null);
+  if (ok){ const txt = M.ok; sairSelecao(); fecharModalGrupos(); anunciar(txt); }
+}
+async function adicionarAoExistente(){
+  const v = validarSelecaoGrupo(M.sel, S.idxGrupos), g = v.sugestaoAdicionar; if (!g) return;
+  const ok = await gravarGrupo('/gsb/estoque/grupos/' + g.id + '/produtos', 'PUT', { adicionar: v.livres },
+    (v.livres.length === 1 ? '1 produto adicionado' : v.livres.length + ' produtos adicionados') + ' ao grupo “' + g.nome + '”.', null);
+  if (ok){ const txt = M.ok; sairSelecao(); fecharModalGrupos(); anunciar(txt); }
+}
+$('gCorpo').addEventListener('click', e => {
+  const b = e.target.closest('[data-g-acao]'); if (!b || b.disabled) return;
+  const ac = b.dataset.gAcao, id = Number(b.dataset.id), prod = Number(b.dataset.prod);
+  const g = S.idxGrupos.porId.get(id);
+  if (ac === 'fechar'){ fecharModalGrupos(); return; }
+  if (ac === 'tirar'){ M.sel = M.sel.filter(x => x !== id); S.selecao.delete(id); renderTabela(); atualizarBarraSelecao(); renderModalGrupos(M.sel.length ? 'tirar-' + M.sel[0] : 'nome'); return; }
+  if (ac === 'adicionar-existente'){ adicionarAoExistente(); return; }
+  if (ac === 'abrir'){ M.abertoId = M.abertoId === id ? null : id; M.acao = null; M.erro = ''; M.ok = ''; renderModalGrupos('cab-' + id); return; }
+  if (ac === 'cancelar'){ const a = M.acao; M.acao = null; M.erro = ''; M.tentou = false; renderModalGrupos(a ? (a.tipo === 'remover' ? 'rem-' + a.idProduto : a.tipo === 'adicionar' ? 'add-' + a.id : a.tipo === 'renomear' ? 'ren-' + a.id : 'exc-' + a.id) : null); return; }
+  if (!g) return;
+  M.erro = ''; M.ok = '';
+  if (ac === 'renomear'){ M.acao = { tipo: 'renomear', id }; M.rascunho = g.nome; M.tentou = false; renderModalGrupos('renomear'); }
+  else if (ac === 'adicionar'){ M.acao = { tipo: 'adicionar', id }; M.busca = ''; renderModalGrupos('busca'); }
+  else if (ac === 'excluir'){ M.acao = { tipo: 'excluir', id }; renderModalGrupos('exc-cancelar'); }
+  else if (ac === 'remover'){ M.acao = { tipo: 'remover', id, idProduto: prod }; renderModalGrupos('rem-cancelar'); }
+  else if (ac === 'remover-ok'){
+    const nome = nomeProdutoModal(prod);
+    gravarGrupo('/gsb/estoque/grupos/' + id + '/produtos', 'PUT', { remover: [prod] }, nome + ' saiu do grupo “' + g.nome + '”.', 'cab-' + id, () => { M.acao = null; });
+  } else if (ac === 'add'){
+    const nome = nomeProdutoModal(prod);
+    gravarGrupo('/gsb/estoque/grupos/' + id + '/produtos', 'PUT', { adicionar: [prod] }, nome + ' entrou no grupo “' + g.nome + '”.', 'busca');
+  } else if (ac === 'excluir-ok'){
+    gravarGrupo('/gsb/estoque/grupos/' + id, 'DELETE', null, 'Grupo “' + g.nome + '” excluído. Os produtos voltaram a aparecer soltos.', null, () => { M.acao = null; M.abertoId = null; });
+  }
+});
+$('gCorpo').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'gFormNovo'){ criarGrupo(); return; }
+  if (f.dataset.gForm === 'renomear'){
+    const id = Number(f.dataset.id), g = S.idxGrupos.porId.get(id); if (!g) return;
+    M.tentou = true;
+    const nv = validarNomeGrupo(M.rascunho, S.grupos, id);
+    if (!nv.ok){ renderModalGrupos('renomear'); return; }
+    if (nv.nome === g.nome){ M.acao = null; M.tentou = false; renderModalGrupos('ren-' + id); return; }
+    gravarGrupo('/gsb/estoque/grupos/' + id, 'PUT', { nome: nv.nome }, 'Grupo renomeado para “' + nv.nome + '”.', 'ren-' + id, () => { M.acao = null; M.tentou = false; });
+  }
+});
+$('gCorpo').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'gNome' || t.id === 'gRenomear'){
+    const novo = t.id === 'gNome';
+    if (novo) M.nome = t.value; else M.rascunho = t.value;
+    const c = $(novo ? 'gNomeCont' : 'gRenCont'); const n = Array.from(t.value).length;
+    c.textContent = n + '/80'; c.classList.toggle('excedido', n > 80);
+    if (M.tentou){
+      const nv = novo ? validarNomeGrupo(M.nome, S.grupos) : validarNomeGrupo(M.rascunho, S.grupos, M.acao && M.acao.id);
+      $(novo ? 'gNomeErro' : 'gRenErro').textContent = nv.erro;
+      t.setAttribute('aria-invalid', nv.ok ? 'false' : 'true');
+    }
+  } else if (t.id === 'gBusca'){
+    M.busca = t.value;
+    const g = M.acao && S.idxGrupos.porId.get(M.acao.id);
+    if (g) $('gResultados').innerHTML = htmlResultadosBusca(g);
+  }
+});
+$('gFechar').addEventListener('click', () => { if (!M.ocupado) fecharModalGrupos(); });
+$('gFundo').addEventListener('click', e => { if (e.target === $('gFundo') && !M.ocupado) fecharModalGrupos(); });
+document.addEventListener('keydown', e => {
+  if (!modalGruposAberto()) return;
+  if (e.key === 'Escape'){
+    e.preventDefault();
+    const canc = M.acao && !M.ocupado ? $('gCorpo').querySelector('[data-g-acao="cancelar"]') : null;
+    if (canc){ canc.click(); return; }
+    if (!M.ocupado) fecharModalGrupos();
+    return;
+  }
+  if (e.key === 'Tab'){
+    const foc = Array.from($('gModal').querySelectorAll('button:not([disabled]), input:not([disabled]), select, a[href], [tabindex="0"]')).filter(el => el.offsetParent !== null);
+    if (!foc.length) return;
+    const pri = foc[0], ult = foc[foc.length - 1];
+    if (e.shiftKey && document.activeElement === pri){ e.preventDefault(); ult.focus(); }
+    else if (!e.shiftKey && document.activeElement === ult){ e.preventDefault(); pri.focus(); }
+  }
+});
+$('btnGrupos').addEventListener('click', () => abrirModalGrupos('gerenciar', $('btnGrupos')));
+$('btnSelecionar').addEventListener('click', () => { if (S.modoSelecao) sairSelecao(); else entrarSelecao(); $('btnSelecionar').focus(); });
+$('btnCancelarSel').addEventListener('click', () => { sairSelecao(); $('btnSelecionar').focus(); });
+$('btnAgrupar').addEventListener('click', () => { if (S.selecao.size >= 2) abrirModalGrupos('agrupar', $('btnAgrupar')); });
+$('fAgrupar').addEventListener('click', () => { S.agrupar = !S.agrupar; mudou(); $('fAgrupar').focus(); });
 
 /* ═════════════ EXTRATO ═════════════ */
 const EXT = { linha: null, locais: [], idx: 0, per: '12', desc: true, movs: null, origem: null, cache: new Map(), seq: 0 };
@@ -1730,7 +2597,7 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
 /* ── início ── */
 (function iniciar(){
   const e = estadoDeHash(location.hash);
-  Object.assign(S, { f: e.f, ver: e.ver, ord: e.ord, dir: e.dir });
+  Object.assign(S, { f: e.f, ver: e.ver, ord: e.ord, dir: e.dir, agrupar: agruparDeHash(location.hash) });
   const largo = window.matchMedia('(min-width: 721px)').matches;
   $('filtrosPainel').open = largo;
   $('graficoPainel').open = largo;   // no celular a lista vem antes; o gráfico abre com um toque
