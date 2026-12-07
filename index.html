@@ -2957,9 +2957,8 @@ function render(){
     return statusOk && filialOk && funcOk && produtoOk && destinoOk;
   });
   if (currentTab === 'lancada') garantirCandidatasVinculo();
-  // histórico GSB dos vinculados da filial (todas as abas numa busca só), depois dos cards aparecerem
-  garantirHistoricoVinculos(solicitacoes.filter(s => temVinculoGsb(s) && (s.filial_sigla ? s.filial_sigla === currentFilialSigla
-    : (s.filial_nome || '').includes(currentFilialSigla))).map(s => String(s.id)).slice(0, 100));
+  // histórico GSB só dos vinculados exibidos (depois dos filtros); lotes de 100 em garantirHistoricoVinculos
+  garantirHistoricoVinculos(filtradas.filter(temVinculoGsb).map(s => String(s.id)));
   const container = document.getElementById('listItems');
   if (!filtradas.length){
     container.innerHTML = `<p class="muted" style="text-align:center; margin-top:40px;">Nenhuma solicitação aqui.</p>`;
@@ -3212,45 +3211,108 @@ function htmlVinculoGsbDoCard(s){
     estreita: ehTelaEstreita(), historico: temVinculoGsb(s) ? estadoHistoricoCard(String(s.id), historicoVinculos) : null }));
 }
 // ── HISTÓRICO GSB NO CARD VINCULADO (desktop e celular) ──
-// Depois que os cards aparecem: uma busca em lote (/gsb/historico-vinculos) só com os ids vinculados visíveis.
-// Erro/carregando → tenta de novo na próxima renderização (após um intervalo curto), sem travar a lista nem toast.
+// Depois que os cards aparecem: busca (/gsb/historico-vinculos) só dos ids vinculados exibidos, em lotes de até 100.
+// Cache POR ID (escopo = filial + Minhas/Todas): resolvido fica fresco 5 min; pendente/erro/sem resposta retenta
+// após 20 s. Enquanto algum card exibido não estiver resolvido, um único timer retenta sozinho (sem toast).
 const HIST_VINC_FRESCO_MS = 5 * 60 * 1000;
 const HIST_VINC_RETENTAR_MS = 20 * 1000;
-let historicoVinculos = { chave:null, porApp:{}, naoEncontrados:[], pendentes:[], erro:false, em:0, buscando:false };
-function invalidarHistoricoVinculos(){ historicoVinculos = { chave:null, porApp:{}, naoEncontrados:[], pendentes:[], erro:false, em:0, buscando:false }; }
-function chaveHistoricoVinculos(ids, filial, meus){
-  return [ids.slice().sort().join(','), filial || '', meus ? 1 : 0].join('|');
+const HIST_VINC_LOTE = 100;
+function novoHistoricoVinculos(escopo){
+  return { escopo: escopo || null, porApp:{}, naoEncontrados:[], pendentes:[], erros:[], resolvidoEm:{}, tentadoEm:{}, buscando:false };
 }
-// Precisa buscar? (ids/filial/escopo mudaram, ou a resposta envelheceu; erro/carregando retentam mais cedo)
-function precisaBuscarHistoricoVinculos(hv, chave, agora){
-  if (!chave || hv.buscando) return false;
-  if (hv.chave !== chave) return true;
-  const incompleto = hv.erro || (hv.pendentes && hv.pendentes.length);
-  return agora - hv.em > (incompleto ? HIST_VINC_RETENTAR_MS : HIST_VINC_FRESCO_MS);
+let historicoVinculos = novoHistoricoVinculos();
+let histVincVisiveis = [];   // ids vinculados exibidos na última renderização
+let histVincTimer = null;    // no máximo uma re-tentativa agendada
+function invalidarHistoricoVinculos(){
+  historicoVinculos = novoHistoricoVinculos();
+  if (histVincTimer){ clearTimeout(histVincTimer); histVincTimer = null; }
+}
+function escopoHistoricoVinculos(filial, meus){ return (filial || '') + '|' + (meus ? 1 : 0); }
+function dividirEmLotes(ids, tam){
+  const lotes = [];
+  for (let i = 0; i < ids.length; i += tam) lotes.push(ids.slice(i, i + tam));
+  return lotes;
+}
+// Resolvido = tem resumo (não pendente) ou o proxy disse que não achou.
+function idResolvidoHistorico(hv, id){
+  const r = hv.porApp[id];
+  return !!((r && !r.pendente && !hv.pendentes.includes(id)) || hv.naoEncontrados.includes(id));
+}
+// Ids a pedir agora: não resolvidos (ou resolvidos há mais de 5 min), respeitando 20 s desde a última tentativa.
+function idsParaBuscarHistorico(hv, ids, agora){
+  return ids.filter(id => {
+    if (hv.tentadoEm[id] != null && agora - hv.tentadoEm[id] < HIST_VINC_RETENTAR_MS) return false;
+    return !(idResolvidoHistorico(hv, id) && agora - (hv.resolvidoEm[id] || 0) <= HIST_VINC_FRESCO_MS);
+  });
+}
+function idsHistoricoNaoResolvidos(hv, ids){ return ids.filter(id => !idResolvidoHistorico(hv, id)); }
+// Junta a resposta de um lote (r = null → erro). carregando:true sem pendentes → o lote inteiro fica pendente.
+// Devolve true se o que algum card do lote mostra mudou.
+function aplicarLoteHistoricoVinculos(hv, lote, r, agora){
+  const ver = { ...hv, buscando:false };
+  const antes = lote.map(id => JSON.stringify(estadoHistoricoCard(id, ver)));
+  const tira = (lista) => lista.filter(x => !lote.includes(x));
+  hv.erros = tira(hv.erros); hv.pendentes = tira(hv.pendentes);
+  if (!r){
+    lote.forEach(id => { if (!idResolvidoHistorico(hv, id)) hv.erros.push(id); });
+  } else {
+    const resumos = r.resumos || {};
+    const nao = (r.naoEncontrados || []).map(String);
+    const pend = (r.pendentes || []).map(String);
+    const pendentes = r.carregando && !pend.length ? lote : pend;
+    hv.naoEncontrados = tira(hv.naoEncontrados);
+    lote.forEach(id => {
+      if (resumos[id]) hv.porApp[id] = resumos[id];
+      if (pendentes.includes(id)) hv.pendentes.push(id);
+      else if (resumos[id] && !resumos[id].pendente) hv.resolvidoEm[id] = agora;
+      else if (nao.includes(id)){ delete hv.porApp[id]; hv.naoEncontrados.push(id); hv.resolvidoEm[id] = agora; }
+    });
+  }
+  return lote.some((id, i) => JSON.stringify(estadoHistoricoCard(id, ver)) !== antes[i]);
+}
+// Uma re-tentativa por vez; para quando nenhum card exibido está carregando.
+function agendarRetentativaHistorico(){
+  if (!idsHistoricoNaoResolvidos(historicoVinculos, histVincVisiveis).length){
+    if (histVincTimer){ clearTimeout(histVincTimer); histVincTimer = null; }
+    return;
+  }
+  if (histVincTimer) return;
+  histVincTimer = setTimeout(() => {
+    histVincTimer = null;
+    if (currentTab === 'historico' || currentTab === 'admin') return; // render() retoma ao voltar
+    garantirHistoricoVinculos(histVincVisiveis);
+  }, HIST_VINC_RETENTAR_MS);
 }
 async function garantirHistoricoVinculos(ids){
-  if (!currentUser || !currentFilialSigla || !ids || !ids.length) return;
-  const chave = chaveHistoricoVinculos(ids, currentFilialSigla, escopoMeus());
-  if (!precisaBuscarHistoricoVinculos(historicoVinculos, chave, Date.now())) return;
+  histVincVisiveis = Array.from(new Set((ids || []).map(String)));
+  if (!currentUser || !currentFilialSigla || !histVincVisiveis.length){ agendarRetentativaHistorico(); return; }
+  const escopo = escopoHistoricoVinculos(currentFilialSigla, escopoMeus());
+  if (historicoVinculos.escopo !== escopo) historicoVinculos = novoHistoricoVinculos(escopo); // filial/escopo mudou
   const hv = historicoVinculos;
-  if (hv.chave !== chave){ hv.porApp = {}; hv.naoEncontrados = []; hv.pendentes = []; hv.erro = false; }
-  hv.chave = chave; hv.buscando = true;
+  const agora = Date.now();
+  const faltam = hv.buscando ? [] : idsParaBuscarHistorico(hv, histVincVisiveis, agora);
+  if (!faltam.length){ agendarRetentativaHistorico(); return; }
+  faltam.forEach(id => { hv.tentadoEm[id] = agora; });
+  hv.buscando = true;
   bgIniciar('histórico GSB');
   let mudou = false;
   try{
-    const r = await api('/gsb/historico-vinculos?ids=' + encodeURIComponent(ids.join(',')) + '&filial=' + encodeURIComponent(currentFilialSigla)
-      + '&meus=' + (escopoMeus() ? 1 : 0));
-    if (historicoVinculos === hv && hv.chave === chave){
-      hv.porApp = (r && r.resumos) || {}; hv.naoEncontrados = (r && r.naoEncontrados) || [];
-      hv.pendentes = (r && r.carregando) ? (r.pendentes || ids) : []; hv.erro = false; hv.em = Date.now(); mudou = true;
+    for (const lote of dividirEmLotes(faltam, HIST_VINC_LOTE)){
+      let r = null;
+      try{
+        r = (await api('/gsb/historico-vinculos?ids=' + encodeURIComponent(lote.join(',')) + '&filial=' + encodeURIComponent(currentFilialSigla)
+          + '&meus=' + (escopoMeus() ? 1 : 0))) || {};
+      }catch(e){ r = null; }
+      if (historicoVinculos !== hv) break; // invalidado ou filial/escopo mudou: descarta
+      if (aplicarLoteHistoricoVinculos(hv, lote, r, Date.now())) mudou = true;
     }
-  }catch(e){
-    if (historicoVinculos === hv && hv.chave === chave){ hv.erro = true; hv.em = Date.now(); mudou = true; }
   }finally{
     hv.buscando = false;
     bgFim('histórico GSB');
   }
+  if (historicoVinculos !== hv) return;
   if (mudou && currentTab !== 'historico' && currentTab !== 'admin') render();
+  agendarRetentativaHistorico(); // idempotente: no máximo um timer
 }
 // Estado do resumo de um card: { tipo:'carregando' | 'erro' | 'ok', resumo }
 function estadoHistoricoCard(idApp, hv){
@@ -3258,7 +3320,7 @@ function estadoHistoricoCard(idApp, hv){
   const r = hv && hv.porApp && hv.porApp[id];
   if (r && !r.pendente) return { tipo:'ok', resumo: r };
   if (hv && (hv.naoEncontrados || []).map(String).includes(id)) return { tipo:'erro' };
-  if (hv && hv.erro && !hv.buscando) return { tipo:'erro' };
+  if (hv && (hv.erros || []).map(String).includes(id) && !hv.buscando) return { tipo:'erro' };
   return { tipo:'carregando' };
 }
 function fmtMoedaGsb(v){

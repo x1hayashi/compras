@@ -91,7 +91,7 @@ export function recursosFaltando(src){
   if (!/@media \(max-width:859px\)\{ #tabsMain \.tab\[data-tab="historico"\]\{display:none !important;\} \}/.test(src)) falta.push('celular: aba Histórico oculta por CSS');
   if (!/function\s+ehTelaEstreita\s*\(/.test(src) || !/tab = abaParaTela\(tab, ehTelaEstreita\(\), currentTab\);/.test(src)) falta.push('celular: setTab não evita o Histórico');
   if (!/function\s+htmlResumoHistoricoGsb\s*\(/.test(src) || !/\$\{htmlResumoHistoricoGsb\(idApp, est\.historico\)\}/.test(src)) falta.push('histórico GSB no card: resumo no bloco vinculado');
-  if (!/\/gsb\/historico-vinculos\?ids=/.test(src) || !/garantirHistoricoVinculos\(solicitacoes\.filter/.test(src)) falta.push('histórico GSB no card: busca em lote após render()');
+  if (!/\/gsb\/historico-vinculos\?ids=/.test(src) || !/garantirHistoricoVinculos\(filtradas\.filter\(temVinculoGsb\)/.test(src) || !/const HIST_VINC_LOTE = 100;/.test(src)) falta.push('histórico GSB no card: busca em lote após render()');
   // carregamento: aviso inicial, esqueleto da lista, chip de segundo plano, "Tentar de novo", só 401 desloga
   if (!/<div id="carregandoApp"[^>]*role="status"[^>]*aria-live="polite"/.test(src)) falta.push('carregamento: aviso inicial #carregandoApp');
   if (!/class="spinner"/.test(src)) falta.push('carregamento: spinner do aviso inicial');

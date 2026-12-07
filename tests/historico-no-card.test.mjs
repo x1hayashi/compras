@@ -18,7 +18,7 @@ function extrair(nome){
 }
 const nomes = ['esc','temVinculoGsb','estadoVinculoGsb','isoDataGsb','fmtDataGsb','htmlBotaoVerVinculo','htmlBlocoVinculoGsb',
   'fmtMoedaGsb','fmtDataOuTexto','partesResumoGsb','htmlLinhaDoTempoGsb','htmlDetalheHistoricoGsb','htmlResumoHistoricoGsb',
-  'estadoHistoricoCard','chaveHistoricoVinculos','precisaBuscarHistoricoVinculos','abaParaTela','ehTelaEstreita'];
+  'estadoHistoricoCard','abaParaTela','ehTelaEstreita'];
 function contexto(window = {}){
   const ctx = vm.createContext({ window });
   vm.runInContext(['const HIST_VINC_FRESCO_MS = 5 * 60 * 1000; const HIST_VINC_RETENTAR_MS = 20 * 1000;',
@@ -83,8 +83,10 @@ test('estado do card: carregando → ok → não achei/erro', () => {
   assert.equal(F.estadoHistoricoCard(10, hv).tipo, 'ok');
   assert.equal(F.estadoHistoricoCard('11', hv).tipo, 'erro');
   assert.equal(F.estadoHistoricoCard('12', hv).tipo, 'carregando');
-  assert.equal(F.estadoHistoricoCard('12', { ...hv, erro:true }).tipo, 'erro');
-  assert.equal(F.estadoHistoricoCard('12', { ...hv, erro:true, buscando:true }).tipo, 'carregando');
+  assert.equal(F.estadoHistoricoCard('12', { ...hv, erros:['12'] }).tipo, 'erro');
+  assert.equal(F.estadoHistoricoCard('12', { ...hv, erros:['12'], buscando:true }).tipo, 'carregando');
+  assert.equal(F.estadoHistoricoCard('13', { ...hv, erros:['12'] }).tipo, 'carregando'); // erro é por id
+  assert.equal(F.estadoHistoricoCard('14', { ...hv, porApp:{ '14': { pendente:true } } }).tipo, 'carregando');
 });
 
 test('HTML dos estados: carregando discreto, não achei sem esconder o ✅ GSB nº', () => {
@@ -161,25 +163,177 @@ test('vinculado em outra aba também mostra o resumo; escape do nº GSB', () => 
   assert.match(h, /Aguardando entrega/);
 });
 
-test('busca em lote: chave por ids/filial/escopo; não repete fresca; erro/carregando retenta depois', () => {
-  const k = F.chaveHistoricoVinculos(['2', '1'], 'HGO', true);
-  assert.equal(k, F.chaveHistoricoVinculos(['1', '2'], 'HGO', true));
-  assert.notEqual(k, F.chaveHistoricoVinculos(['1', '2'], 'HBA', true));
-  const hv = { chave:k, em:1000, erro:false, pendentes:[], buscando:false };
-  assert.equal(F.precisaBuscarHistoricoVinculos(hv, k, 1000 + 60 * 1000), false);
-  assert.equal(F.precisaBuscarHistoricoVinculos(hv, k, 1000 + 6 * 60 * 1000), true);
-  assert.equal(F.precisaBuscarHistoricoVinculos(hv, 'outra', 1001), true);
-  assert.equal(F.precisaBuscarHistoricoVinculos({ ...hv, erro:true }, k, 1000 + 25 * 1000), true);
-  assert.equal(F.precisaBuscarHistoricoVinculos({ ...hv, pendentes:['1'] }, k, 1000 + 5 * 1000), false);
-  assert.equal(F.precisaBuscarHistoricoVinculos({ ...hv, buscando:true }, 'outra', 1001), false);
+
+// ── busca em lote: lotes de 100, cache por id, re-tentativa com um único timer ──
+const nomesBusca = ['estadoHistoricoCard','novoHistoricoVinculos','invalidarHistoricoVinculos','escopoHistoricoVinculos',
+  'dividirEmLotes','idResolvidoHistorico','idsParaBuscarHistorico','idsHistoricoNaoResolvidos','aplicarLoteHistoricoVinculos',
+  'agendarRetentativaHistorico','garantirHistoricoVinculos'];
+// responder(ids, url) → resposta do proxy (ou lança para simular erro)
+function contextoBusca(responder){
+  const t = { agora: 1_000_000, chamadas: [], renders: 0, bg: [], timers: new Map(), seq: 0 };
+  const ctx = vm.createContext({
+    currentUser: { id: 1 }, currentFilialSigla: 'HGO', currentTab: 'lancada', meus: false,
+    Date: { now: () => t.agora },
+    api: async (url) => {
+      t.chamadas.push(url);
+      const ids = decodeURIComponent(url.match(/ids=([^&]*)/)[1]).split(',');
+      return responder(ids, url);
+    },
+    render: () => { t.renders++; },
+    bgIniciar: (n) => t.bg.push('+' + n), bgFim: (n) => t.bg.push('-' + n),
+    setTimeout: (fn, ms) => { const id = ++t.seq; t.timers.set(id, { fn, ms }); return id; },
+    clearTimeout: (id) => { t.timers.delete(id); },
+  });
+  vm.runInContext(['const HIST_VINC_FRESCO_MS = 5 * 60 * 1000; const HIST_VINC_RETENTAR_MS = 20 * 1000; const HIST_VINC_LOTE = 100;',
+    'function escopoMeus(){ return meus; }',
+    'let historicoVinculos = novoHistoricoVinculos(); let histVincVisiveis = []; let histVincTimer = null;',
+    ...nomesBusca.map(n => (html.includes(`async function ${n}(`) ? 'async ' : '') + extrair(n)),
+    'this.hv = () => historicoVinculos; this.timer = () => histVincTimer;'].join('\n'), ctx);
+  // dispara o timer pendente (como se 20 s tivessem passado)
+  t.disparar = async () => {
+    const [[id, tm]] = [...t.timers]; t.timers.delete(id);
+    assert.equal(tm.ms, 20 * 1000);
+    t.agora += tm.ms; tm.fn(); await new Promise(r => setImmediate(r));
+  };
+  return { ctx, t };
+}
+const idsDe = (n, ini = 1) => Array.from({ length: n }, (_, i) => String(ini + i));
+const okPara = (ids) => ({ resumos: Object.fromEntries(ids.map(id => [id, { idSolicitacaoCompra: 'g' + id }])), naoEncontrados: [], pendentes: [] });
+
+test('lotes: 244 ids → 100/100/44; constante HIST_VINC_LOTE = 100', () => {
+  assert.match(html, /const HIST_VINC_LOTE = 100;/);
+  const { ctx } = contextoBusca(okPara);
+  assert.deepEqual([...ctx.dividirEmLotes(idsDe(244), 100).map(l => l.length)], [100, 100, 44]);
+  assert.equal(ctx.dividirEmLotes([], 100).length, 0);
 });
 
-test('carga: render() dispara a busca depois dos cards; rota /gsb/historico-vinculos com bgIniciar', () => {
+test('render() pede só os vinculados exibidos (filtradas), sem corte em 100, depois dos cards', () => {
   const r = extrair('render');
+  assert.match(r, /garantirHistoricoVinculos\(filtradas\.filter\(temVinculoGsb\)\.map\(s => String\(s\.id\)\)\)/);
+  assert.ok(r.indexOf('const filtradas') < r.indexOf('garantirHistoricoVinculos('));
   assert.ok(r.indexOf("solicitacoesEstado !== 'pronto'") < r.indexOf('garantirHistoricoVinculos('));
+  assert.doesNotMatch(r, /slice\(0,\s*100\)/);
+  assert.doesNotMatch(r, /garantirHistoricoVinculos\(solicitacoes\./);
+});
+
+test('carga: rota /gsb/historico-vinculos com bgIniciar/bgFim; não roda no init', () => {
   const g = extrair('garantirHistoricoVinculos');
   assert.match(g, /\/gsb\/historico-vinculos\?ids=/);
   assert.match(g, /bgIniciar\('histórico GSB'\)/);
   assert.match(g, /bgFim\('histórico GSB'\)/);
   assert.doesNotMatch(extrair('init'), /historico-vinculos|garantirHistoricoVinculos/);
+});
+
+test('244 vinculados: 3 pedidos (100/100/44), respostas juntas, um par bgIniciar/bgFim, um render', async () => {
+  const { ctx, t } = contextoBusca(okPara);
+  await ctx.garantirHistoricoVinculos(idsDe(244));
+  assert.deepEqual(t.chamadas.map(u => decodeURIComponent(u.match(/ids=([^&]*)/)[1]).split(',').length), [100, 100, 44]);
+  assert.ok(t.chamadas.every(u => /&filial=HGO&meus=0$/.test(u)));
+  assert.equal(Object.keys(ctx.hv().porApp).length, 244);
+  assert.equal(ctx.estadoHistoricoCard('244', ctx.hv()).tipo, 'ok');
+  assert.deepEqual(t.bg, ['+histórico GSB', '-histórico GSB']);
+  assert.equal(t.renders, 1);
+  assert.equal(t.timers.size, 0); // nada carregando → sem timer
+});
+
+test('um lote falha: os outros são aproveitados; só o que falhou retenta após 20 s', async () => {
+  let falhar = true;
+  const { ctx, t } = contextoBusca((ids) => { if (falhar && ids.includes('150')) throw new Error('502'); return okPara(ids); });
+  await ctx.garantirHistoricoVinculos(idsDe(244));
+  assert.equal(ctx.estadoHistoricoCard('1', ctx.hv()).tipo, 'ok');
+  assert.equal(ctx.estadoHistoricoCard('150', ctx.hv()).tipo, 'erro');
+  assert.equal(ctx.estadoHistoricoCard('244', ctx.hv()).tipo, 'ok');
+  assert.deepEqual(t.bg, ['+histórico GSB', '-histórico GSB']);
+  // antes de 20 s: nada é pedido de novo
+  t.agora += 5000; t.chamadas.length = 0;
+  await ctx.garantirHistoricoVinculos(idsDe(244));
+  assert.equal(t.chamadas.length, 0);
+  assert.equal(t.timers.size, 1);
+  falhar = false;
+  await t.disparar();
+  assert.equal(t.chamadas.length, 1);
+  assert.deepEqual(decodeURIComponent(t.chamadas[0].match(/ids=([^&]*)/)[1]).split(','), idsDe(100, 101));
+  assert.equal(ctx.estadoHistoricoCard('150', ctx.hv()).tipo, 'ok');
+});
+
+test('cache por id: trocar aba/filtro não apaga nem repete ids frescos; após 5 min busca de novo', async () => {
+  const { ctx, t } = contextoBusca(okPara);
+  await ctx.garantirHistoricoVinculos(['1', '2', '3']);
+  t.chamadas.length = 0; t.agora += 60 * 1000;
+  await ctx.garantirHistoricoVinculos(['2', '4']); // outra aba: só o 4 é novo
+  assert.equal(t.chamadas.length, 1);
+  assert.match(t.chamadas[0], /ids=4&/);
+  assert.equal(ctx.estadoHistoricoCard('1', ctx.hv()).tipo, 'ok'); // resposta anterior continua
+  t.chamadas.length = 0;
+  await ctx.garantirHistoricoVinculos(['1', '2', '3']);
+  assert.equal(t.chamadas.length, 0);
+  t.agora += 5 * 60 * 1000;
+  await ctx.garantirHistoricoVinculos(['1', '2', '3', '4']);
+  assert.equal(t.chamadas.length, 1);
+  assert.match(t.chamadas[0], /ids=1%2C2%2C3&/); // o 4 ainda está fresco
+});
+
+test('filial ou Minhas/Todas mudou → descarta o cache; invalidar limpa tudo', async () => {
+  const { ctx, t } = contextoBusca(okPara);
+  await ctx.garantirHistoricoVinculos(['1']);
+  ctx.meus = true; t.chamadas.length = 0;
+  await ctx.garantirHistoricoVinculos(['1']);
+  assert.equal(t.chamadas.length, 1);
+  assert.match(t.chamadas[0], /meus=1$/);
+  ctx.currentFilialSigla = 'HBA'; t.chamadas.length = 0;
+  await ctx.garantirHistoricoVinculos(['1']);
+  assert.equal(t.chamadas.length, 1);
+  assert.match(t.chamadas[0], /filial=HBA/);
+  ctx.invalidarHistoricoVinculos();
+  assert.equal(Object.keys(ctx.hv().porApp).length, 0);
+  assert.equal(ctx.estadoHistoricoCard('1', ctx.hv()).tipo, 'carregando');
+  t.chamadas.length = 0;
+  await ctx.garantirHistoricoVinculos(['1']);
+  assert.equal(t.chamadas.length, 1);
+});
+
+test('naoEncontrados resolve (“Não achei”); pendentes retentam; carregando sem pendentes → lote todo pendente', async () => {
+  let resp = () => ({ carregando: true }); // proxy reiniciado: HIST_CACHE ainda frio, sem lista
+  const { ctx, t } = contextoBusca((ids) => resp(ids));
+  await ctx.garantirHistoricoVinculos(['1', '2']);
+  assert.deepEqual([...ctx.hv().pendentes], ['1', '2']);
+  assert.equal(ctx.estadoHistoricoCard('1', ctx.hv()).tipo, 'carregando');
+  assert.equal(t.renders, 0); // nada mudou na tela → não redesenha
+  assert.equal(t.timers.size, 1);
+  resp = () => ({ resumos: { '1': { idSolicitacaoCompra: 'g1' } }, naoEncontrados: ['2'], pendentes: [] });
+  await t.disparar();
+  assert.equal(ctx.estadoHistoricoCard('1', ctx.hv()).tipo, 'ok');
+  assert.equal(ctx.estadoHistoricoCard('2', ctx.hv()).tipo, 'erro');
+  assert.equal(t.renders, 1);
+  // render() chama de novo com os mesmos ids: nada a pedir, timer não volta
+  t.chamadas.length = 0;
+  await ctx.garantirHistoricoVinculos(['1', '2']);
+  assert.equal(t.chamadas.length, 0);
+  assert.equal(t.timers.size, 0);
+});
+
+test('timer: no máximo um; para quando nada exibido carrega; id sem resposta retenta só a cada 20 s', async () => {
+  const { ctx, t } = contextoBusca((ids) => okPara(ids.filter(id => id !== '9'))); // proxy nunca fala do 9
+  await ctx.garantirHistoricoVinculos(['1', '9']);
+  assert.equal(t.timers.size, 1);
+  for (let i = 0; i < 5; i++) await ctx.garantirHistoricoVinculos(['1', '9']); // várias renderizações
+  assert.equal(t.timers.size, 1);
+  assert.equal(t.chamadas.length, 1); // dentro dos 20 s, nada repetido
+  await t.disparar();
+  assert.equal(t.chamadas.length, 2);
+  assert.match(t.chamadas[1], /ids=9&/);
+  assert.equal(t.timers.size, 1);
+  // o card 9 saiu da tela (filtro): timer cancelado
+  await ctx.garantirHistoricoVinculos(['1']);
+  assert.equal(t.timers.size, 0);
+  assert.equal(ctx.timer(), null);
+});
+
+test('timer no Histórico/Admin não busca (render() retoma ao voltar)', async () => {
+  const { ctx, t } = contextoBusca(() => ({ carregando: true }));
+  await ctx.garantirHistoricoVinculos(['1']);
+  ctx.currentTab = 'historico';
+  await t.disparar();
+  assert.equal(t.chamadas.length, 1);
+  assert.equal(t.timers.size, 0);
 });

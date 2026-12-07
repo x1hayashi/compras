@@ -85,9 +85,13 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   `aria-current`, futuras apagadas; quebra linha, sem rolagem lateral) e `<details>` “Ver etapas”/“Ocultar” com datas
   (só as que existem), NF (nº/data ou “NF registrada”), pedidos e itens (pedida/entregue/valor). Tudo com `esc()`.
   Estados: “Carregando histórico GSB…” / “Não achei essa solicitação no histórico do GSB.” (sem toast) / resumo.
-  Carga: `render()` → `garantirHistoricoVinculos` (só depois dos cards; uma busca em lote dos vinculados da filial em
-  `/gsb/historico-vinculos?ids=…&filial=…&meus=…`, chip “histórico GSB”; não repete com os mesmos ids/filial/escopo por
-  5 min; erro/`carregando` retenta após 20 s na próxima renderização). Testado em `tests/historico-no-card.test.mjs`.
+  Carga: `render()` → `garantirHistoricoVinculos` (só depois dos cards; **só os vinculados exibidos** = `filtradas`,
+  sem corte; lotes de até `HIST_VINC_LOTE` = 100 ids em `/gsb/historico-vinculos?ids=…&filial=…&meus=…`, respostas
+  juntadas; um par de chip “histórico GSB” por ciclo). Cache **por id** (escopo = filial + Minhas/Todas; mudou → descarta;
+  `invalidarHistoricoVinculos` limpa tudo): resolvido (resumo ou `naoEncontrados`) fica fresco 5 min; trocar aba/filtro
+  não apaga nem repete; pendente/erro/sem resposta retenta após 20 s (`carregando:true` sem `pendentes` = lote todo
+  pendente). Enquanto algum card exibido não estiver resolvido, **um único** timer de 20 s retenta sozinho
+  (`agendarRetentativaHistorico`); para quando nada exibido carrega; só redesenha se algum card mudou. Testado em `tests/historico-no-card.test.mjs`.
 - **Celular (max-width 859px) sem aba Histórico**: escondida por CSS e por JS (`hidden`/`aria-hidden`,
   `aplicarTelaEstreita` ouvindo `matchMedia` change). `setTab('historico')` no celular vai para a aba de solicitações
   anterior (`abaParaTela`), sem `carregarHistorico()`; encolher a tela/girar no Histórico sai dele. Sem
