@@ -112,7 +112,7 @@ async function rodarInit(respostaMe){
   vm.runInContext(['let token = "abc"; let currentUser = null; let escopo = "minhas";',
     'let avisoCarregamento = { erro: false, timer: null };',
     ...['estadoAvisoCarregamento','acaoErroInit','pintarAvisoCarregamento','mostrarCarregandoApp','esconderCarregandoApp',
-      'mostrarErroCarregandoApp','perfMarcar','perfMedir','linhaPerf','init'].map(extrair),
+      'mostrarErroCarregandoApp','perfMarcar','perfMedir','linhaPerf','lerEscopoSalvo','aplicarPermissoesNaTela','init'].map(extrair),
     'this.rodar = init; this.lerToken = () => token;'].join('\n'), c);
   c.window.__perf = {};
   await c.rodar();
@@ -145,6 +145,10 @@ test('init: depois do /me mostra a filial na hora e dispara cadastros + pré-car
   assert.deepEqual(r.chamadas, ['/me', 'cadastros', 'pre-solicitacoes']);
   assert.equal(r.els.filialScreen.classList.contains('hidden'), false);
   assert.equal(r.els.carregandoApp.classList.contains('hidden'), true);
+  // Minhas/Todas para qualquer logado; ⚙️ e Pagamentos não
+  assert.equal(r.els.escopoBox.classList.contains('hidden'), false);
+  assert.equal(r.els.btnAdminIcon.classList.contains('hidden'), true);
+  assert.equal(r.els.btnAbrirPagamentos.classList.contains('hidden'), true);
 });
 
 test('HTML: aviso aparece antes do JS principal quando há token, e respeita reduced-motion', () => {

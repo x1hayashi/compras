@@ -739,9 +739,20 @@ let cadastrosCache = { filiais: [], setores: [], unidades: [] };
 let adminUsuarios = [];
 let historicoDados = [];
 
-// Escopo: cada pessoa vê só o que é dela; admin pode alternar para "Todas".
+// Escopo: "Minhas" (só o que é da pessoa) ou "Todas"; qualquer usuário logado alterna (fica no aparelho,
+// localStorage['compras_escopo']). Sem login ainda → "Minhas" (fail-safe). O proxy aplica o mesmo via ?meus=1/0.
 let escopo = 'minhas';
-function escopoMeus(){ return !currentUser || !currentUser.admin || escopo === 'minhas'; }
+function escopoMeus(){ return !currentUser || escopo !== 'todas'; }
+function lerEscopoSalvo(){
+  try{ return localStorage.getItem('compras_escopo') === 'todas' ? 'todas' : 'minhas'; }catch(e){ return 'minhas'; }
+}
+// Botões por perfil após o /me: Minhas/Todas para qualquer logado; ⚙️ Administração só admin;
+// Pagamentos admin ou acesso_financeiro.
+function aplicarPermissoesNaTela(user){
+  document.getElementById('escopoBox').classList.toggle('hidden', !user);
+  document.getElementById('btnAdminIcon').classList.toggle('hidden', !(user && user.admin));
+  document.getElementById('btnAbrirPagamentos').classList.toggle('hidden', !(user && (user.admin || user.acesso_financeiro)));
+}
 function aplicarEscopoNaTela(){
   const meus = escopoMeus();
   document.getElementById('escopoMinhas').classList.toggle('ativo', meus);
@@ -935,13 +946,9 @@ async function init(){
     return;
   }
   document.getElementById('userLabel').innerHTML = currentUser.nome + ' <button onclick="logout()">Sair</button>';
-  if (currentUser.admin){
-    document.getElementById('btnAdminIcon').classList.remove('hidden');
-    document.getElementById('escopoBox').classList.remove('hidden');
-    try{ escopo = localStorage.getItem('compras_escopo') === 'todas' ? 'todas' : 'minhas'; }catch(e){}
-  }
+  aplicarPermissoesNaTela(currentUser);
+  escopo = lerEscopoSalvo();
   aplicarEscopoNaTela();
-  if (currentUser.admin || currentUser.acesso_financeiro) document.getElementById('btnAbrirPagamentos').classList.remove('hidden');
   esconderCarregandoApp();
   document.getElementById('filialScreen').classList.remove('hidden');
   perfMedir('init→filial visível', 'compras:init');

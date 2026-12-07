@@ -108,6 +108,12 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   - Chip `#bgChip` “⟳ Atualizando…” (canto inferior esquerdo) com `bgIniciar`/`bgFim` (cadastros, pré-carga,
     candidatas de vínculo, recargas após ações). Animações respeitam `prefers-reduced-motion`.
   - Medição local: `performance.mark/measure`, `console.info('[perf] …')` e `window.__perf` (nada vai a servidor).
+- **Minhas/Todas** (`#escopoBox`: 👤 Minhas / 👥 Todas) para **qualquer usuário logado** (após o `/me`,
+  `aplicarPermissoesNaTela`); ⚙️ `#btnAdminIcon` só admin; `#btnAbrirPagamentos` admin ou `acesso_financeiro`.
+  `escopoMeus()` segue a escolha (`escopo !== 'todas'`); sem `currentUser` → “Minhas”. Fica no aparelho em
+  `localStorage['compras_escopo']` (`lerEscopoSalvo`; inválido → “minhas”). Vai ao proxy como `?meus=1/0` em
+  `/solicitacoes`, `/gsb/historico-solicitacoes` e `/gsb/historico-vinculos`. Testado em
+  `tests/escopo-minhas-todas.test.mjs`.
 - **9 etapas de status do Histórico** (`GRUPOS_HISTORICO`, com `data-grupo` e `stepBadge-…`):
   aberto, aprovada_sem_cotacao, em_cotacao, cotacao_aprovada, pedido_aberto,
   pedido_aprovado_aberto, pedido_aguardando_pagamento, pedido_aguardando_cartao,
