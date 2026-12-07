@@ -1172,7 +1172,7 @@ function gerarCsvGrupos(linhas, ver){
   return '\uFEFF' + out.join('\r\n') + '\r\n';
 }
 function gerarCsvExtrato(movs){
-  const cab = ['Data', 'Documento', 'Origem', 'Tipo', 'Quantidade', 'Valor unitário (R$)', 'Valor da operação (R$)', 'Saldo', 'Custo médio (R$)', 'Valor total (R$)', 'Lacuna no kardex'];
+  const cab = ['Data', 'Documento', 'Origem', 'Tipo', 'Quantidade', 'Valor unitário (R$)', 'Valor da operação (R$)', 'Saldo', 'Custo médio (R$)', 'Valor total (R$)', 'Falta movimento antes'];
   const out = [cab.map(csvTexto).join(';')];
   for (const m of movs){
     out.push([csvTexto(fmtDataHora(m.data)), csvTexto(m.documento), csvTexto(rotuloOrigem(m.origem)), csvTexto(m.tipo === 'Saida' ? 'Saída' : m.tipo),
@@ -2510,12 +2510,12 @@ function renderExtrato(){
   const nLac = movs.filter(m => m.lacuna).length;
   const lista = EXT.desc ? movs.slice().reverse() : movs;
   const tipoHtml = m => m.tipo === 'Entrada' ? '<span class="tipo-ent">▲ Entrada</span>' : m.tipo === 'Saida' ? '<span class="tipo-sai">▼ Saída</span>' : esc(m.tipo);
-  const lacHtml = m => m.lacuna ? `<br><span class="lacuna" title="${esc('Esperado ' + fmtNum(m.saldoEsperado, 3) + ' pela movimentação; o kardex registrou ' + fmtNum(m.saldo, 3) + '.')}">⚠ lacuna no kardex</span>` : '';
+  const lacHtml = m => m.lacuna ? `<br><span class="lacuna" title="${esc('Pelo saldo anterior + a quantidade, o saldo esperado seria ' + fmtNum(m.saldoEsperado, 3) + ', mas o GSB registrou ' + fmtNum(m.saldo, 3) + ': algum movimento anterior a este não chegou à base do painel (cópia do GSB).')}">⚠ falta movimento antes</span>` : '';
   const un = EXT.locais[EXT.idx].unidade || '';
   cont.innerHTML = `
     <div class="grafico-ext" id="extGrafico"></div>
     <p class="muted" style="margin:0 0 8px;">Saldo acumulado em degraus (${esc(fmtNum(movs.length, 0))} movimentos). Passe o mouse ou toque no gráfico para ver cada ponto.</p>
-    ${nLac ? `<div class="lacuna-nota">⚠ ${esc(nLac)} ${nLac === 1 ? 'movimento' : 'movimentos'} com lacuna no kardex: o saldo registrado não bate com o saldo anterior + a quantidade. O kardex do GSB tem ~5% de buracos assim; o saldo exibido é sempre o do kardex.</div>` : ''}
+    ${nLac ? `<div class="lacuna-nota">⚠ ${esc(nLac)} ${nLac === 1 ? 'movimento' : 'movimentos'} com movimento faltando antes: o saldo registrado pelo GSB não bate com o saldo anterior + a quantidade porque algum lançamento não chegou à base do painel. O saldo exibido é o do GSB; o consumo do período pode estar menor.</div>` : ''}
     <div class="ext-wrap"><table>
       <thead><tr><th scope="col"><span class="th-txt">Data</span></th><th scope="col"><span class="th-txt">Documento</span></th><th scope="col"><span class="th-txt">Origem</span></th><th scope="col"><span class="th-txt">Tipo</span></th><th scope="col" class="num"><span class="th-txt">Quantidade</span></th><th scope="col" class="num"><span class="th-txt">Valor unit.</span></th><th scope="col" class="num"><span class="th-txt">Valor operação</span></th><th scope="col" class="num"><span class="th-txt">Saldo</span></th><th scope="col" class="num"><span class="th-txt">Custo médio</span></th></tr></thead>
       <tbody>${lista.map(m => `<tr style="cursor:default;"><td class="nowrap">${esc(fmtData(m.data))}</td><td>${esc(m.documento)}</td><td>${esc(rotuloOrigem(m.origem))}</td><td>${tipoHtml(m)}</td><td class="num">${esc(fmtNum(m.quantidade, 3))}</td><td class="num">${esc(fmtMoeda(m.valorUnitario))}</td><td class="num">${esc(fmtMoeda(m.valorOperacao))}</td><td class="num">${esc(fmtNum(m.saldo, 3))}${lacHtml(m)}</td><td class="num">${esc(fmtMoeda(m.custoMedio))}</td></tr>`).join('')}</tbody>
@@ -2580,7 +2580,7 @@ function desenharGraficoExtrato(){
     c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('visibility', 'visible');
     cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
     const q = num(m.quantidade) || 0;
-    tip.innerHTML = `<strong>${esc(fmtData(m.data))}</strong> · saldo ${esc(fmtNum(p.saldo, 3))} ${esc(un)}<br>${esc((q > 0 ? '+' : '') + fmtNum(q, 3))} · ${esc(rotuloOrigem(m.origem))}${m.lacuna ? ' · ⚠ lacuna' : ''}`;
+    tip.innerHTML = `<strong>${esc(fmtData(m.data))}</strong> · saldo ${esc(fmtNum(p.saldo, 3))} ${esc(un)}<br>${esc((q > 0 ? '+' : '') + fmtNum(q, 3))} · ${esc(rotuloOrigem(m.origem))}${m.lacuna ? ' · ⚠ falta movimento antes' : ''}`;
     tip.classList.remove('hidden');
     const esc2 = svg.getBoundingClientRect().width / W;
     const px = Math.min(Math.max(x * esc2, 90), box.clientWidth - 90);

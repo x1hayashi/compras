@@ -293,6 +293,7 @@ test('CSV: BOM, ponto e vírgula, vírgula decimal, aspas e injeção de fórmul
   const ext = F.gerarCsvExtrato([{ data: '2026-01-02T08:30:00', documento: '=1+1', origem: 'F_UTIL', tipo: 'Saida', quantidade: -2, valorUnitario: 1.5, valorOperacao: -3, saldo: 8, custoMedio: 1.5, valorTotal: 12, lacuna: true }]);
   assert.equal(ext.charCodeAt(0), 0xFEFF);
   assert.ok(ext.includes('"02/01/2026 08:30";"\'=1+1";"Utilização (consumo)";"Saída";-2;1,5;-3;8;1,5;12;"sim"'));
+  assert.ok(ext.split("\r\n")[0].endsWith('"Falta movimento antes"'));
 });
 
 test('extrato: rótulos de origem e detecção de lacunas', () => {
@@ -1050,4 +1051,17 @@ test('grupos: só admin com tabela vê controles de edição (o front só escond
   // GET dos grupos em paralelo aos saldos e sem derrubar o painel
   assert.match(html, /const pGrupos = carregarGrupos\(\);/);
   assert.ok(html.indexOf('const pGrupos = carregarGrupos();') < html.indexOf("await api('/gsb/estoque/saldos')"));
+});
+
+test('extrato: aviso "falta movimento antes" (texto, não lacuna do GSB)', () => {
+  // badge, tooltip do badge, nota, tooltip do gráfico e cabeçalho do CSV
+  assert.match(html, />⚠ falta movimento antes<\/span>/);
+  assert.match(html, /mas o GSB registrou ' \+ fmtNum\(m\.saldo, 3\) \+ ': algum movimento anterior a este não chegou à base do painel \(cópia do GSB\)\./);
+  assert.match(html, /'movimento' : 'movimentos'\} com movimento faltando antes: o saldo registrado pelo GSB não bate com o saldo anterior \+ a quantidade porque algum lançamento não chegou à base do painel\. O saldo exibido é o do GSB; o consumo do período pode estar menor\./);
+  assert.ok(html.includes("m.lacuna ? ' · ⚠ falta movimento antes' : ''"));
+  assert.ok(html.includes("'Falta movimento antes'];"));
+  // textos antigos não voltam
+  assert.ok(!html.includes('O kardex do GSB tem ~5% de buracos'));
+  assert.ok(!/lacuna no kardex/i.test(html));
+  assert.ok(!html.includes("' · ⚠ lacuna'"));
 });
