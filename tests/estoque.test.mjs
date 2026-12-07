@@ -21,7 +21,9 @@ const nomes = ['esc','num','normalizar','textoBusca','parseIsoLocal','diasDesde'
   'valorPorGrupo','limitarGrupos','tipoCampo','valorOrdenacao','ordenarLinhas','fmtNum','fmtMoeda','fmtPct','fmtData',
   'fmtDataHora','classeCobertura','csvTexto','csvNum','gerarCsv','gerarCsvExtrato','rotuloOrigem','detectarLacunas',
   'ordenarMovsAsc','serieSaldo','caminhoDegraus','inicioPeriodo','estadoPadrao','estadoDeHash','hashDeEstado',
-  'rotuloLocal','rotuloFilialLocal','ehInsumo','aplicarConsumo','sufixoBaseConsumo','nomeBaseConsumo','celula'];
+  'rotuloLocal','rotuloFilialLocal','ehInsumo','aplicarConsumo','sufixoBaseConsumo','nomeBaseConsumo','celula',
+  'chaveFilialProduto','aplicarConsumoPorFilial','precisaConsumoFilial','garantirConsumoFilial','fonteConsumoDosItens',
+  'textoLegendaConsumo','textoBaseConsumo','somarLinhas','agregarPorFilial','tituloCobertura','subCabecalhoConsumo'];
 function extrairConst(nome){
   const ini = html.indexOf(`const ${nome} =`);
   assert.ok(ini >= 0, `const ${nome} não encontrada`);
@@ -163,11 +165,12 @@ test('rotuloLocal: "SIGLA - Nome", sem hífen solto', () => {
 test('consumo médio: célula com /ano ou /mês e base explícita; ordenação pela taxa da janela', () => {
   const ano = F.celula({ consumoMedio: 73, baseConsumo: 'ano', unidade: 'KG' }, 'consumoMedio');
   assert.match(ano, /73 <span class="muted">KG\/ano<\/span>/);
-  assert.match(ano, /title="Consumo médio anual"/);
+  assert.match(ano, /title="Consumo médio anual da filial"/);
+  assert.match(F.celula({ consumoMedio: 73, baseConsumo: 'ano', unidade: 'KG', filialSigla: 'HGO' }, 'consumoMedio'), /title="Consumo médio anual da filial HGO"/);
   const mes = F.celula({ consumoMedio: 6, baseConsumo: 'mes', unidade: 'LT' }, 'consumoMedio');
   assert.match(mes, /6 <span class="muted">LT\/mês<\/span>/);
-  assert.match(mes, /aria-label="Consumo médio mensal: 6 LT\/mês"/);
-  assert.match(F.celula({ consumoMedio: 0, baseConsumo: 'ano' }, 'consumoMedio'), /Consumo médio anual: sem consumo/);
+  assert.match(mes, /aria-label="Consumo médio mensal da filial: 6 LT\/mês"/);
+  assert.match(F.celula({ consumoMedio: 0, baseConsumo: 'ano' }, 'consumoMedio'), /Consumo médio anual da filial: sem consumo/);
   // insumo exibe 100/ano (taxa 100/365) e outro exibe 20/mês (taxa 243/365): o segundo consome mais
   const L = [
     { produto: 'Adubo', idGrupo: 3, consumo: 100, diasConsumo: 365 },
@@ -263,7 +266,7 @@ test('CSV: BOM, ponto e vírgula, vírgula decimal, aspas e injeção de fórmul
   const ls = csv.slice(1).trimEnd().split('\r\n');
   assert.equal(ls.length, 3);
   assert.ok(ls[0].startsWith('"Produto";"Código";"Grupo";"Locais";"Saldo"'));
-  assert.ok(ls[0].endsWith('"Última movimentação";"Consumo médio";"Base do consumo";"Cobertura (dias)"'));
+  assert.ok(ls[0].endsWith('"Última movimentação";"Consumo médio (da filial)";"Base do consumo";"Cobertura (dias)"'));
   assert.ok(!ls[0].includes('mensal'));
   assert.equal(ls[1], '"Tubo 1/2"" ""PVC""";"7";"\'=HYPERLINK(""x"")";2;1234,5;"UN";2,25;2777,63;"02/01/2026";"";"02/01/2026";0;"ano";');
   assert.equal(ls[2], '"\'+cmd";"8";"\'-x";1;-0,5;"\'@u";;0;"";"";"";3,33;"mês";46');
@@ -338,5 +341,163 @@ test('estado ↔ URL (hash)', () => {
   assert.equal(F.estadoDeHash('#ord=consumoMensal&dir=asc').ord, 'consumoMedio');
   assert.equal(F.estadoDeHash('#ord=consumoAnual').ord, 'consumoMedio');
   assert.equal(F.estadoDeHash('#ord=hasOwnProperty').ord, 'valor');
-  assert.equal(F.hashDeEstado(F.estadoDeHash('#ord=consumoMensal&dir=asc')), '#saldo=1&ver=produto&ord=consumoMedio&dir=asc');
+  assert.equal(F.hashDeEstado(F.estadoDeHash('#ord=consumoMensal&dir=asc')), '#saldo=1&ver=filial&ord=consumoMedio&dir=asc');
+});
+
+// ── consumo e cobertura POR FILIAL ──
+const perto = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+
+test('aplicarConsumoPorFilial (proxy antigo): soma o F_UTIL dos locais da filial; filiais não se misturam; não muta', () => {
+  const copia = plain(ITENS);
+  const r = F.aplicarConsumoPorFilial(ITENS);
+  assert.deepEqual(plain(ITENS), copia);
+  const oleo = r.filter((x) => x.idProduto === 1);
+  for (const x of oleo){ assert.equal(x.consumoFilial, 73); assert.equal(x.saldoFilial, 15); assert.equal(x.fonteConsumoFilial, 'kardex'); }
+  assert.equal(oleo[0].consumo, 0);                        // consumo do local preservado
+  const outra = F.aplicarConsumoPorFilial([it({ consumo: 10 }), it({ filial: 2, filialSigla: 'HBA', idLocal: 20, consumo: 30 })]);
+  assert.equal(outra[0].consumoFilial, 10); assert.equal(outra[1].consumoFilial, 30);
+  assert.equal(outra[0].saldoFilial, 10);
+  assert.deepEqual(plain(F.aplicarConsumoPorFilial(null)), []);
+  assert.equal(F.chaveFilialProduto('1', '500'), F.chaveFilialProduto(1, 500));
+});
+
+test('aplicarConsumoPorFilial (RPC nova): consumoFilial vence a soma e não é somado por local; 0 sem destino → sem consumo', () => {
+  const r = F.aplicarConsumoPorFilial([it({ consumo: 999, consumoFilial: 365 }), it({ idLocal: 11, consumo: 999, consumoFilial: '365' })]);
+  for (const x of r){ assert.equal(x.consumoFilial, 365); assert.equal(x.fonteConsumoFilial, 'rpc'); }
+  const [z] = F.aplicarFiltros([it({ consumo: 500, consumoFilial: 0 })], filtro(), 'filial', REF);
+  assert.equal(z.consumoMedio, 0); assert.equal(z.coberturaDias, null);
+  // já calculado pelo proxy: mantém a fonte (idempotente)
+  const doProxy = [it({ consumo: 73, consumoFilial: 73, saldoFilial: 10, fonteConsumoFilial: 'kardex' })];
+  assert.equal(F.precisaConsumoFilial(doProxy), false);
+  assert.equal(F.aplicarConsumoPorFilial(doProxy)[0].fonteConsumoFilial, 'kardex');
+  assert.equal(F.precisaConsumoFilial([it({})]), true);
+});
+
+test('transferências nunca contam: só consumo (F_UTIL) / consumoFilial são lidos', () => {
+  const [x] = F.aplicarConsumoPorFilial([it({ consumo: 0, F_UTIL_TR_SAIDA: 50, F_UTIL_TR_ENTRADA: 50, transferencias: 50, saidas: 50 })]);
+  assert.equal(x.consumoFilial, 0);
+  const fn = html.slice(html.indexOf('function aplicarConsumoPorFilial('), html.indexOf('function precisaConsumoFilial('));
+  const lidos = [...new Set([...fn.matchAll(/\bit\.([A-Za-z_]+)/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(lidos, ['consumo', 'consumoFilial', 'filial', 'fonteConsumoFilial', 'idProduto', 'saldo']);
+});
+
+test('modo "Produto por filial": agrupa os locais da mesma filial; filiais separadas', () => {
+  const extra = it({ filial: 2, filialSigla: 'HBA', idLocal: 20, local: 'ALMOX BA', saldo: 4, valor: 80, consumo: 365 });
+  const L = F.aplicarFiltros([...ITENS, extra], filtro(), 'filial', REF);
+  const oleo = L.filter((x) => x.idProduto === 1);
+  assert.equal(oleo.length, 2);
+  const hgo = oleo.find((x) => x.filialSigla === 'HGO'), hba = oleo.find((x) => x.filialSigla === 'HBA');
+  assert.equal(hgo.saldo, 15); assert.equal(hgo.valor, 310); assert.equal(hgo.nLocais, 2);
+  assert.equal(hgo.local, '2 locais'); assert.equal(hgo.siglaLocal, null);
+  perto(hgo.consumoMedio, 6); perto(hgo.coberturaDias, 75);
+  assert.equal(hba.saldo, 4); assert.equal(hba.local, 'ALMOX BA'); assert.equal(hba.consumoMedio, 30);
+  assert.equal(hba.coberturaDias, 4);
+  assert.equal(F.celula({ ...hgo }, 'local'), '<span class="nowrap">HGO</span> · 2 locais');
+  const [um] = F.agregarPorFilial([{ ...ITENS[0], siglaLocal: 'ALMX' }]);
+  assert.equal(F.rotuloLocal(um.siglaLocal, um.local), 'ALMX - ALMOX CENTRAL');
+});
+
+test('cobertura usa o saldo da FILIAL completo mesmo com filtro de local', () => {
+  const [f] = F.aplicarFiltros(ITENS, filtro({ local: '11' }), 'filial', REF);
+  assert.equal(f.saldo, 5);                                // saldo: só os locais filtrados
+  assert.equal(f.saldoFilial, 15);
+  perto(f.coberturaDias, 75);                              // 15 / (73/365), não 5 / (73/365)
+  // produto + local: saldo do local; consumo/cobertura da filial daquele local
+  const L = F.aplicarFiltros(ITENS, filtro({ q: 'oleo' }), 'local', REF);
+  const alm = L.find((x) => x.idLocal === 10), ofi = L.find((x) => x.idLocal === 11);
+  assert.equal(alm.saldo, 10); assert.equal(alm.consumo, 0);
+  perto(alm.consumoMedio, 6); perto(ofi.consumoMedio, 6);  // local sem utilização mostra o da filial
+  perto(alm.coberturaDias, 75); perto(ofi.coberturaDias, 75);
+  // filtro de local no modo produto também usa o saldoFilial
+  const [p] = F.aplicarFiltros(ITENS, filtro({ local: '11' }), 'produto', REF);
+  assert.equal(p.saldo, 5); perto(p.coberturaDias, 75);
+});
+
+test('modo "Produto (todas as filiais)": consumo somado uma vez por filial; cobertura = Σ saldoFilial ÷ Σ consumo', () => {
+  const rows = [
+    it({ idLocal: 10, saldo: 10, consumoFilial: 100 }),
+    it({ idLocal: 11, saldo: 20, consumoFilial: 100 }),    // mesma filial: não soma de novo
+    it({ filial: 2, filialSigla: 'HBA', idLocal: 20, saldo: 15, consumoFilial: 50 }),
+  ];
+  const [p] = F.aplicarFiltros(rows, filtro(), 'produto', REF);
+  assert.equal(p.consumoFilial, 150);                      // não 250
+  assert.equal(p.saldoFilial, 45);
+  assert.equal(p.saldo, 45); assert.equal(p.nLocais, 3); assert.equal(p.nFiliais, 2);
+  assert.equal(p.filialSigla, 'HGO/HBA'); assert.equal(p.variasFiliais, true);
+  perto(p.consumoMensal, 150 / (365 / 30));
+  perto(p.coberturaDias, 45 / (150 / 365));
+  assert.match(F.celula(p, 'consumoMedio'), /soma das filiais HGO\/HBA/);
+  assert.match(F.celula(p, 'coberturaDias'), /saldo das filiais ÷ consumo das filiais/);
+  // filtro de filial: só a filial filtrada entra no consumo
+  const [h] = F.aplicarFiltros(rows, filtro({ filial: 'HGO' }), 'produto', REF);
+  assert.equal(h.consumoFilial, 100); assert.equal(h.saldoFilial, 30);
+});
+
+test('base da filial: insumo anual e demais mensal; célula e cobertura com rótulos da filial', () => {
+  const rows = [it({ idGrupo: 3, idLocal: 10, consumo: 60, diasConsumo: 180 }), it({ idGrupo: 3, idLocal: 11, saldo: 190, consumo: 30, diasConsumo: 180 })];
+  const [f] = F.aplicarFiltros(rows, filtro(), 'filial', REF);
+  assert.equal(f.baseConsumo, 'ano'); assert.equal(f.consumoMedio, 182.5); assert.equal(f.coberturaDias, 400);
+  const loc = F.aplicarFiltros(rows, filtro(), 'local', REF);
+  for (const l of loc){ assert.equal(l.consumoMedio, 182.5); assert.equal(l.coberturaDias, 400); }
+  const [m] = F.aplicarFiltros(rows.map((r) => ({ ...r, idGrupo: 17 })), filtro(), 'filial', REF);
+  assert.equal(m.baseConsumo, 'mes'); assert.equal(m.consumoMedio, 15);
+  const cel = F.celula(f, 'consumoMedio');
+  assert.match(cel, /title="Consumo médio anual da filial HGO"/);
+  assert.match(cel, /LT\/ano/);
+  assert.match(F.celula(f, 'coberturaDias'), /title="cobertura = saldo da filial ÷ consumo da filial"/);
+  assert.equal(F.subCabecalhoConsumo('local'), 'da filial');
+  assert.equal(F.subCabecalhoConsumo('filial'), 'da filial');
+  assert.equal(F.subCabecalhoConsumo('produto'), 'soma das filiais');
+  // ordenação por consumo médio usa a taxa diária da FILIAL
+  const ord = F.ordenarLinhas([{ produto: 'A', consumo: 999, consumoFilial: 1, diasConsumo: 365 }, { produto: 'B', consumo: 0, consumoFilial: 10, diasConsumo: 365 }], 'consumoMedio', 'desc');
+  assert.equal(ord.map((x) => x.produto).join(), 'B,A');
+});
+
+test('hash: ver=filial é o padrão; ver=produto e ver=local seguem valendo', () => {
+  assert.equal(F.estadoPadrao().ver, 'filial');
+  assert.equal(F.estadoDeHash('').ver, 'filial');
+  assert.equal(F.estadoDeHash('#saldo=1').ver, 'filial');
+  assert.equal(F.estadoDeHash('#ver=filial').ver, 'filial');
+  assert.equal(F.estadoDeHash('#ver=produto').ver, 'produto');
+  assert.equal(F.estadoDeHash('#ver=local').ver, 'local');
+  assert.equal(F.estadoDeHash('#ver=xyz').ver, 'filial');
+  assert.equal(F.hashDeEstado(F.estadoPadrao()), '#saldo=1&ver=filial');
+  assert.match(html, /data-ver="filial" aria-pressed="true">Produto por filial</);
+  assert.match(html, /data-ver="produto"[^>]*>Produto \(todas as filiais\)</);
+  assert.match(html, /data-ver="local"[^>]*>Produto \+ local</);
+});
+
+test('CSV: modo filial com Filial/Local e consumo da filial; modo local mostra o valor da filial', () => {
+  const lf = F.aplicarFiltros(ITENS, filtro({ q: 'oleo' }), 'filial', REF);
+  const c = F.gerarCsv(lf, 'filial').slice(1).trimEnd().split('\r\n');
+  assert.ok(c[0].includes('"Filial";"Local"') && c[0].includes('"Consumo médio (da filial)";"Base do consumo"'));
+  assert.ok(c[1].startsWith('"ÓLEO 15W40";"1";"LUBRIFICANTES";"HGO";"2 locais";15;'));
+  assert.ok(c[1].endsWith(';6;"mês";75'));
+  const ll = F.aplicarFiltros(ITENS, filtro({ q: 'oleo' }), 'local', REF);
+  const cl = F.gerarCsv(ll, 'local').slice(1).trimEnd().split('\r\n');
+  assert.equal(cl.length, 3);
+  for (const l of cl.slice(1)) assert.ok(l.endsWith(';6;"mês";75'), l);   // os dois locais com o consumo da filial
+});
+
+test('legenda e fonte do consumo: utilização com destino × F_UTIL', () => {
+  assert.equal(F.fonteConsumoDosItens('utilizacao-com-destino', []), 'utilizacao-com-destino');
+  assert.equal(F.fonteConsumoDosItens('kardex-f_util', [{ fonteConsumoFilial: 'rpc' }]), 'kardex-f_util');
+  assert.equal(F.fonteConsumoDosItens(undefined, [{ fonteConsumoFilial: 'rpc' }]), 'utilizacao-com-destino');
+  assert.equal(F.fonteConsumoDosItens(undefined, [{ fonteConsumoFilial: 'kardex' }]), 'kardex-f_util');
+  assert.equal(F.fonteConsumoDosItens('<x>', null), 'kardex-f_util');
+  const nova = F.textoLegendaConsumo('utilizacao-com-destino', 365);
+  const antiga = F.textoLegendaConsumo('kardex-f_util', 180);
+  assert.match(nova, /utilização em ano\/área de plantio ou equipamento/);
+  assert.doesNotMatch(nova, /F_UTIL\)/);
+  assert.match(antiga, /saídas por utilização \(F_UTIL\)/);
+  assert.match(antiga, /últimos 180 dias/);
+  for (const t of [nova, antiga]){
+    assert.match(t, /Consumo médio é da filial/);
+    assert.match(t, /soma de todos os locais/);
+    assert.match(t, /Transferências entre estoques não contam/);
+    assert.match(t, /DEFENSIVOS, ADUBOS \/ FERTILIZANTES, CORRETIVOS DE SOLO e OUTROS INSUMOS AGRICOLAS/);
+    assert.match(t, /por ano para os insumos/); assert.match(t, /por mês para os demais/);
+    assert.match(t, /Cobertura = saldo da filial ÷ consumo diário da filial/);
+  }
+  assert.match(html, /id="legendaConsumo"/);
 });

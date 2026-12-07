@@ -104,6 +104,7 @@
   .tabela-wrap{max-height:75vh; overflow:auto; border:1px solid var(--border); border-radius:8px;}
   table{border-collapse:collapse; width:100%; font-size:14px;}
   th{position:sticky; top:0; z-index:2; background:#f9fafb; border-bottom:1px solid var(--border); text-align:left; padding:0; font-weight:600; font-size:13px; color:var(--muted-strong); vertical-align:bottom;}
+  .th-sub{display:block; font-size:11px; font-weight:400; color:var(--muted-strong);}
   th button{background:none; color:inherit; font:inherit; font-weight:600; padding:10px 8px; min-height:44px; width:100%; text-align:inherit; border-radius:0; display:flex; gap:4px; align-items:center;}
   th.num button{justify-content:flex-end;}
   .th-txt{display:block; padding:10px 8px;}
@@ -215,7 +216,7 @@
       <div class="info-corpo">
         Grupos de produto que não são de uso e por isso não entram neste painel:
         <ul id="listaExcluidos"></ul>
-        <p style="margin:8px 0 0;">Consumo médio = saídas por utilização (F_UTIL) nos últimos <span id="diasConsumoTxt">365</span> dias, mostrado <strong>por ano para os insumos</strong> (grupos DEFENSIVOS, ADUBOS / FERTILIZANTES, CORRETIVOS DE SOLO e OUTROS INSUMOS AGRICOLAS, comprados uma vez por ano) e <strong>por mês para os demais itens</strong>. Cobertura = saldo ÷ consumo diário equivalente, na mesma janela.</p>
+        <p style="margin:8px 0 0;" id="legendaConsumo"><strong>Consumo médio é da filial</strong> (soma de todos os locais de estoque da filial para o produto). Transferências entre estoques não contam como consumo. Conta só a utilização, nos últimos 365 dias. Cobertura = saldo da filial ÷ consumo diário da filial.</p>
       </div>
     </details>
 
@@ -260,7 +261,8 @@
         <div>
           <span class="rotulo" id="rotVer">Ver por</span>
           <div class="segmento" role="group" aria-labelledby="rotVer">
-            <button type="button" data-ver="produto" aria-pressed="true">Produto (soma dos locais)</button>
+            <button type="button" data-ver="filial" aria-pressed="true">Produto por filial</button>
+            <button type="button" data-ver="produto" aria-pressed="false">Produto (todas as filiais)</button>
             <button type="button" data-ver="local" aria-pressed="false">Produto + local</button>
           </div>
         </div>
@@ -450,13 +452,83 @@ function ehInsumo(idGrupo){
   return n !== null && GRUPOS_INSUMO.some(g => g.id === n);
 }
 
-// Consumo médio na base do item (insumo → por ano; demais → por mês) e cobertura em dias.
-//   consumoAnual  = consumo × (365 / diasConsumo)
-//   consumoMensal = consumo / (diasConsumo / 30)
-//   coberturaDias = saldo / (consumo / diasConsumo)
+// ── Consumo médio e cobertura POR FILIAL (espelho de compras-proxy/lib/estoque.js) ──
+// A base do consumo é produto + FILIAL (soma de todos os locais da filial), não o local: há
+// transferências entre estoques e a utilização sai de um local enquanto o saldo fica em outro.
+// Transferências (F_UTIL_TR_SAIDA / F_UTIL_TR_ENTRADA), mesmo entre locais da mesma filial, NUNCA contam:
+// só `consumoFilial` (RPC nova: utilização com idAno/área de plantio ou equipamento) ou `consumo`
+// (RPC antiga: saídas F_UTIL do local) são lidos.
+function chaveFilialProduto(filial, idProduto){ return Number(filial) + '|' + Number(idProduto); }
+
+// Grava em cada linha consumoFilial (unidades na janela), saldoFilial (soma dos saldos de TODOS os
+// locais da filial no payload) e fonteConsumoFilial ('rpc' | 'kardex'). Se o proxy já mandou os campos
+// (fonteConsumoFilial presente), mantém. consumoFilial da RPC é o mesmo em todas as linhas da
+// filial/produto: usa o da 1ª linha com número (não soma). Sem ele, soma `consumo` dos locais.
+// Não muta a entrada.
+function aplicarConsumoPorFilial(itens){
+  if (!Array.isArray(itens)) return [];
+  const m = new Map();
+  for (const it of itens){
+    if (!it || typeof it !== 'object') continue;
+    if (num(it.filial) === null || num(it.idProduto) === null) continue;
+    const k = chaveFilialProduto(it.filial, it.idProduto);
+    let r = m.get(k);
+    if (!r){ r = { saldo: 0, soma: 0, rpc: null, fonte: null }; m.set(k, r); }
+    r.saldo += num(it.saldo) || 0;
+    r.soma += num(it.consumo) || 0;
+    const cf = num(it.consumoFilial);
+    if (r.rpc === null && cf !== null) r.rpc = cf;
+    if (!r.fonte && (it.fonteConsumoFilial === 'rpc' || it.fonteConsumoFilial === 'kardex')) r.fonte = it.fonteConsumoFilial;
+  }
+  return itens.map(it => {
+    if (!it || typeof it !== 'object') return it;
+    const r = m.get(chaveFilialProduto(it.filial, it.idProduto));
+    if (!r) return Object.assign({}, it);
+    return Object.assign({}, it, {
+      consumoFilial: r.rpc !== null ? r.rpc : Math.round(r.soma * 1e6) / 1e6,
+      saldoFilial: Math.round(r.saldo * 1e6) / 1e6,
+      fonteConsumoFilial: r.fonte || (r.rpc !== null ? 'rpc' : 'kardex'),
+    });
+  });
+}
+// true se alguma linha ainda não tem a base da filial (proxy antigo ou linhas cruas)
+function precisaConsumoFilial(itens){
+  return itens.some(it => it && (num(it.saldoFilial) === null || num(it.consumoFilial) === null));
+}
+function garantirConsumoFilial(itens){ return precisaConsumoFilial(itens) ? aplicarConsumoPorFilial(itens) : itens; }
+
+// 'utilizacao-com-destino' | 'kardex-f_util': o que o proxy disser; proxy antigo → deduz das linhas
+function fonteConsumoDosItens(consumoFonte, itens){
+  if (consumoFonte === 'utilizacao-com-destino' || consumoFonte === 'kardex-f_util') return consumoFonte;
+  return (itens || []).some(it => it && it.fonteConsumoFilial === 'rpc') ? 'utilizacao-com-destino' : 'kardex-f_util';
+}
+
+// Texto da legenda do consumo (HTML já escapado), conforme a fonte do consumo.
+function textoLegendaConsumo(fonte, dias){
+  const oque = fonte === 'utilizacao-com-destino'
+    ? 'a utilização em ano/área de plantio ou equipamento'
+    : 'as saídas por utilização (F_UTIL)';
+  const grupos = GRUPOS_INSUMO.map(g => g.nome);
+  const lista = grupos.slice(0, -1).join(', ') + ' e ' + grupos[grupos.length - 1];
+  return '<strong>Consumo médio é da filial</strong>: soma de todos os locais de estoque da filial para o produto (o saldo continua por local). '
+    + '<strong>Transferências entre estoques não contam</strong> como consumo (nem saídas nem entradas, mesmo entre locais da mesma filial). '
+    + 'Conta só ' + esc(oque) + ', nos últimos ' + esc(num(dias) || 365) + ' dias. '
+    + 'Mostrado <strong>por ano para os insumos</strong> (grupos ' + esc(lista) + ', comprados uma vez por ano) e <strong>por mês para os demais itens</strong>. '
+    + 'Cobertura = saldo da filial ÷ consumo diário da filial, na mesma janela. '
+    + 'Em “Produto (todas as filiais)”, soma o consumo e o saldo de cada filial (uma vez por filial).';
+}
+
+// Consumo médio na base do item (insumo → por ano; demais → por mês) e cobertura em dias, sobre a
+// base da FILIAL: consumoJanela = consumoFilial (senão consumo); saldo da cobertura = saldoFilial (senão saldo).
+//   consumoAnual  = consumoJanela × (365 / diasConsumo)
+//   consumoMensal = consumoJanela / (diasConsumo / 30)
+//   coberturaDias = saldoFilial / (consumoJanela / diasConsumo)
 // Altera e devolve o próprio objeto (chamar só sobre cópias).
 function aplicarConsumo(a){
-  const consumo = num(a.consumo) || 0, dias = num(a.diasConsumo) || 365, saldo = num(a.saldo) || 0;
+  const cf = num(a.consumoFilial), sf = num(a.saldoFilial);
+  const consumo = cf !== null ? cf : (num(a.consumo) || 0);
+  const saldo = sf !== null ? sf : (num(a.saldo) || 0);
+  const dias = num(a.diasConsumo) || 365;
   const tem = consumo > 0 && dias > 0;
   a.consumoAnual = tem ? consumo * (365 / dias) : 0;
   a.consumoMensal = tem ? consumo / (dias / 30) : 0;
@@ -467,32 +539,38 @@ function aplicarConsumo(a){
 }
 function sufixoBaseConsumo(base){ return base === 'ano' ? '/ano' : '/mês'; }
 function nomeBaseConsumo(base){ return base === 'ano' ? 'anual' : 'mensal'; }
+// "da filial HGO" | "soma das filiais HGO/HBA" | "da filial"
+function textoBaseConsumo(l){
+  const s = l && l.filialSigla ? String(l.filialSigla) : '';
+  if (l && l.variasFiliais) return 'soma das filiais' + (s ? ' ' + s : '');
+  return 'da filial' + (s ? ' ' + s : '');
+}
 
+// Produto + local: saldo do local; consumo/cobertura da FILIAL daquele local.
 function comoLinhaLocal(it){
   return aplicarConsumo(Object.assign({}, it, { chave: 'l' + it.filial + '|' + it.idLocal + '|' + it.idProduto, locais: [it], nLocais: 1 }));
 }
 
-// soma os locais de cada produto (dentro do que os filtros deixaram passar);
-// consumo somado antes de recalcular consumo médio (base do grupo do produto) e cobertura
-function agregarPorProduto(linhas){
+// Soma saldo/valor/datas das linhas (que passaram nos filtros) agrupando por chaveDe(it).
+function somarLinhas(linhas, chaveDe, prefixo){
   const m = new Map();
   for (const it of linhas){
-    let a = m.get(it.idProduto);
+    const k = chaveDe(it);
+    let a = m.get(k);
     if (!a){
-      a = { chave: 'p' + it.idProduto, idProduto: it.idProduto, produto: it.produto, unidade: it.unidade,
+      a = { chave: prefixo + k, idProduto: it.idProduto, produto: it.produto, unidade: it.unidade,
             idGrupo: it.idGrupo, grupo: it.grupo, saldo: 0, valor: 0, consumo: 0,
             diasConsumo: num(it.diasConsumo) || 365, ultMov: null, ultEntrada: null, ultSaida: null, locais: [] };
-      m.set(it.idProduto, a);
+      m.set(k, a);
     }
     a.saldo += num(it.saldo) || 0;
     a.valor += num(it.valor) || 0;
-    a.consumo += num(it.consumo) || 0;
+    a.consumo += num(it.consumo) || 0;   // consumo dos locais (auditoria; não é a base)
     a.ultMov = maxIso(a.ultMov, it.ultMov);
     a.ultEntrada = maxIso(a.ultEntrada, it.ultEntrada);
     a.ultSaida = maxIso(a.ultSaida, it.ultSaida);
     a.locais.push(it);
   }
-  const out = [];
   for (const a of m.values()){
     a.saldo = Math.round(a.saldo * 1e6) / 1e6;
     a.valor = Math.round(a.valor * 100) / 100;
@@ -500,23 +578,57 @@ function agregarPorProduto(linhas){
     a.nLocais = a.locais.length;
     a.locais.sort((x, y) => (num(y.valor) || 0) - (num(x.valor) || 0));
     a.custoMedio = a.saldo !== 0 ? a.valor / a.saldo : null;
-    aplicarConsumo(a);
     if (a.nLocais === 1){
       const u = a.locais[0];
       a.filial = u.filial; a.filialSigla = u.filialSigla; a.idLocal = u.idLocal; a.local = u.local; a.siglaLocal = u.siglaLocal || null;
     } else {
-      a.filial = null; a.idLocal = null; a.siglaLocal = null;
-      a.filialSigla = Array.from(new Set(a.locais.map(x => x.filialSigla))).join('/');
-      a.local = a.nLocais + ' locais';
+      a.idLocal = null; a.siglaLocal = null; a.local = a.nLocais + ' locais';
     }
-    out.push(a);
   }
-  return out;
+  return Array.from(m.values());
+}
+
+// Produto por filial (padrão): soma os locais da filial que passaram nos filtros (saldo/valor);
+// consumo e cobertura da FILIAL (cobertura com o saldoFilial completo, não só os locais filtrados).
+function agregarPorFilial(linhas){
+  const base = garantirConsumoFilial(linhas);
+  return somarLinhas(base, it => chaveFilialProduto(it.filial, it.idProduto), 'f').map(a => {
+    const u = a.locais[0];
+    a.filial = u.filial; a.filialSigla = u.filialSigla;
+    a.consumoFilial = num(u.consumoFilial); a.saldoFilial = num(u.saldoFilial); a.fonteConsumoFilial = u.fonteConsumoFilial;
+    return aplicarConsumo(a);
+  });
+}
+
+// Produto (todas as filiais): soma os locais de cada produto (dentro do que os filtros deixaram passar);
+// consumo = soma do consumo de cada filial do produto (UMA vez por filial, não por local);
+// cobertura = soma dos saldoFilial dessas filiais ÷ esse consumo.
+function agregarPorProduto(linhas){
+  const base = garantirConsumoFilial(linhas);
+  return somarLinhas(base, it => String(it.idProduto), 'p').map(a => {
+    const porFilial = new Map();
+    for (const it of a.locais){
+      const k = Number(it.filial);
+      if (!porFilial.has(k)) porFilial.set(k, { c: num(it.consumoFilial) || 0, s: num(it.saldoFilial) || 0 });
+    }
+    let c = 0, s = 0;
+    for (const v of porFilial.values()){ c += v.c; s += v.s; }
+    a.consumoFilial = Math.round(c * 1e6) / 1e6;
+    a.saldoFilial = Math.round(s * 1e6) / 1e6;
+    a.nFiliais = porFilial.size;
+    a.variasFiliais = porFilial.size > 1;
+    if (a.nLocais > 1){
+      a.filial = porFilial.size === 1 ? a.locais[0].filial : null;
+      a.filialSigla = Array.from(new Set(a.locais.map(x => x.filialSigla))).join('/');
+    }
+    return aplicarConsumo(a);
+  });
 }
 
 function aplicarFiltros(itens, f, ver, refMs){
-  const base = itens.filter(it => passaFiltrosLinha(it, f));
-  const linhas = ver === 'local' ? base.map(comoLinhaLocal) : agregarPorProduto(base);
+  // base da filial calculada sobre o payload COMPLETO (antes dos filtros de tela)
+  const base = garantirConsumoFilial(itens).filter(it => passaFiltrosLinha(it, f));
+  const linhas = ver === 'local' ? base.map(comoLinhaLocal) : ver === 'produto' ? agregarPorProduto(base) : agregarPorFilial(base);
   return linhas.filter(l => passaFiltrosEstado(l, f, refMs));
 }
 
@@ -575,9 +687,9 @@ function valorOrdenacao(l, campo){
     return v ? String(v) : null;
   }
   if (t === 'data') return parseIsoLocal(l[campo]);
-  // consumo médio: ordena pela taxa diária da janela (comparável entre /ano e /mês), não pelo número exibido
+  // consumo médio: ordena pela taxa diária da janela da FILIAL (comparável entre /ano e /mês), não pelo número exibido
   if (campo === 'consumoMedio'){
-    const c = num(l.consumo), d = num(l.diasConsumo) || 365;
+    const cf = num(l.consumoFilial), c = cf !== null ? cf : num(l.consumo), d = num(l.diasConsumo) || 365;
     return c === null ? null : (c > 0 ? c / d : 0);
   }
   return num(l[campo]);
@@ -648,12 +760,14 @@ function csvNum(v, casas){
 }
 function gerarCsv(linhas, ver){
   const cab = ['Produto', 'Código', 'Grupo'];
-  if (ver === 'local') cab.push('Filial', 'Local'); else cab.push('Locais');
-  cab.push('Saldo', 'Unidade', 'Custo médio (R$)', 'Valor (R$)', 'Última entrada', 'Última saída', 'Última movimentação', 'Consumo médio', 'Base do consumo', 'Cobertura (dias)');
+  const porLocal = ver === 'local' || ver === 'filial';
+  if (porLocal) cab.push('Filial', 'Local'); else cab.push('Locais');
+  // consumo/cobertura sempre da FILIAL (no modo local também); em "todas as filiais", soma das filiais
+  cab.push('Saldo', 'Unidade', 'Custo médio (R$)', 'Valor (R$)', 'Última entrada', 'Última saída', 'Última movimentação', 'Consumo médio (da filial)', 'Base do consumo', 'Cobertura (dias)');
   const out = [cab.map(csvTexto).join(';')];
   for (const l of linhas){
     const r = [csvTexto(l.produto), csvTexto(l.idProduto), csvTexto(l.grupo)];
-    if (ver === 'local') r.push(csvTexto(l.filialSigla), csvTexto(rotuloLocal(l.siglaLocal, l.local))); else r.push(csvNum(l.nLocais, 0));
+    if (porLocal) r.push(csvTexto(l.filialSigla), csvTexto(rotuloLocal(l.siglaLocal, l.local))); else r.push(csvNum(l.nLocais, 0));
     r.push(csvNum(l.saldo, 4), csvTexto(l.unidade), csvNum(l.custoMedio, 4), csvNum(l.valor, 2),
       csvTexto(l.ultEntrada ? fmtData(l.ultEntrada) : ''), csvTexto(l.ultSaida ? fmtData(l.ultSaida) : ''),
       csvTexto(l.ultMov ? fmtData(l.ultMov) : ''), csvNum(l.consumoMedio, 2),
@@ -746,9 +860,10 @@ function inicioPeriodo(per, refMs){
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
 
-// ── estado ↔ URL (#filial=HGO&grupo=3&q=oleo&saldo=1&parados=180&ver=produto) ──
+// ── estado ↔ URL (#filial=HGO&grupo=3&q=oleo&saldo=1&parados=180&ver=filial) ──
+// ver: filial (padrão, "Produto por filial") | produto ("Produto (todas as filiais)") | local ("Produto + local")
 function estadoPadrao(){
-  return { f: { filial: '', local: '', grupo: '', q: '', saldo: true, parados: 0 }, ver: 'produto', ord: 'valor', dir: 'desc' };
+  return { f: { filial: '', local: '', grupo: '', q: '', saldo: true, parados: 0 }, ver: 'filial', ord: 'valor', dir: 'desc' };
 }
 function estadoDeHash(hash){
   const e = estadoPadrao();
@@ -766,7 +881,7 @@ function estadoDeHash(hash){
     else if (k === 'q') e.f.q = v.slice(0, 100);
     else if (k === 'saldo') e.f.saldo = v !== '0';
     else if (k === 'parados' && /^\d{1,4}$/.test(v)) e.f.parados = Number(v);
-    else if (k === 'ver' && (v === 'local' || v === 'produto')) e.ver = v;
+    else if (k === 'ver' && (v === 'local' || v === 'produto' || v === 'filial')) e.ver = v;
     else if (k === 'ord' && CAMPOS.includes(v)) e.ord = v;
     else if (k === 'ord' && Object.prototype.hasOwnProperty.call(ANTIGOS, v)) e.ord = ANTIGOS[v];
     else if (k === 'dir' && (v === 'asc' || v === 'desc')) e.dir = v;
@@ -791,7 +906,7 @@ function hashDeEstado(e){
 
 const $ = id => document.getElementById(id);
 const S = Object.assign(estadoPadrao(), {
-  itens: [], atualizadoEm: null, desatualizado: false, gruposExcluidos: [], diasConsumo: 365,
+  itens: [], atualizadoEm: null, desatualizado: false, gruposExcluidos: [], diasConsumo: 365, consumoFonte: 'kardex-f_util',
   limite: POR_PAGINA, linhas: [],
 });
 let carregandoDados = false;
@@ -820,7 +935,9 @@ async function carregarSaldos(){
   if (!S.itens.length) mostrar('carregando');
   try {
     const d = await api('/gsb/estoque/saldos');
-    S.itens = (d.itens || []).map(it => Object.assign(it, { _busca: textoBusca(it) }));
+    // proxy antigo (sem consumoFilial/saldoFilial) → calcula a base da filial aqui, sobre o payload completo
+    S.itens = aplicarConsumoPorFilial(d.itens || []).filter(it => it && typeof it === 'object').map(it => Object.assign(it, { _busca: textoBusca(it) }));
+    S.consumoFonte = fonteConsumoDosItens(d.consumoFonte, S.itens);
     S.atualizadoEm = d.atualizadoEm; S.desatualizado = !!d.desatualizado;
     S.gruposExcluidos = d.gruposExcluidos || []; S.diasConsumo = d.diasConsumo || 365;
     montarOpcoes();
@@ -853,7 +970,7 @@ function montarOpcoes(){
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
   montarLocais();
   $('listaExcluidos').innerHTML = S.gruposExcluidos.map(g => `<li>${esc(g.nome)}</li>`).join('');
-  $('diasConsumoTxt').textContent = S.diasConsumo;
+  $('legendaConsumo').innerHTML = textoLegendaConsumo(S.consumoFonte, S.diasConsumo);
   let txt = 'Atualizado em ' + fmtDataHoraLocal(S.atualizadoEm);
   $('atualizadoEm').innerHTML = esc(txt) + (S.desatualizado ? ' <span class="aviso-desat" title="A base não respondeu agora; mostrando a última foto disponível.">foto anterior — base não respondeu</span>' : '');
 }
@@ -904,10 +1021,12 @@ const COLUNAS = [
   { campo: 'valor', rot: 'Valor', num: true },
   { campo: 'ultEntrada', rot: 'Última entrada' },
   { campo: 'ultSaida', rot: 'Última saída' },
-  { campo: 'consumoMedio', rot: 'Consumo médio', num: true },
+  { campo: 'consumoMedio', rot: 'Consumo médio', num: true, sub: true },
   { campo: 'coberturaDias', rot: 'Cobertura', num: true },
 ];
-function colunasAtivas(){ return COLUNAS.filter(c => !c.soLocal || S.ver === 'local'); }
+function colunasAtivas(){ return COLUNAS.filter(c => !c.soLocal || S.ver !== 'produto'); }
+// subtexto sob o cabeçalho "Consumo médio": deixa claro que NÃO é o consumo do local
+function subCabecalhoConsumo(ver){ return ver === 'produto' ? 'soma das filiais' : 'da filial'; }
 
 function chipsAtivos(){
   const c = [];
@@ -944,7 +1063,7 @@ function renderChips(){
 function renderKpis(linhas, ref){
   const dias = diasParadoEfetivo(S.f);
   const k = calcularKpis(linhas, dias, ref);
-  const unid = S.ver === 'local' ? 'produto/local' : 'produtos';
+  const unid = S.ver === 'local' ? 'produto/local' : S.ver === 'filial' ? 'produto/filial' : 'produtos';
   const paradoAtivo = S.f.parados > 0;
   $('kpis').innerHTML = `
     <button type="button" class="kpi" data-kpi="saldo" aria-pressed="${S.f.saldo}" title="Mostrar só itens com saldo">
@@ -984,6 +1103,9 @@ function renderGrupos(linhas){
   }).join('');
 }
 
+function tituloCobertura(l){
+  return l && l.variasFiliais ? 'cobertura = saldo das filiais ÷ consumo das filiais' : 'cobertura = saldo da filial ÷ consumo da filial';
+}
 function celula(l, campo){
   switch (campo){
     case 'produto': return `<div class="prod-nome">${esc(l.produto)}</div><div class="prod-grupo">${esc(l.grupo)} · cód. ${esc(l.idProduto)}${S.ver === 'produto' && l.nLocais > 1 ? ' · ' + esc(l.nLocais) + ' locais' : ''}</div>`;
@@ -994,12 +1116,12 @@ function celula(l, campo){
     case 'ultEntrada': return esc(fmtData(l.ultEntrada));
     case 'ultSaida': return esc(fmtData(l.ultSaida));
     case 'consumoMedio': {
-      const tit = 'Consumo médio ' + nomeBaseConsumo(l.baseConsumo);
+      const tit = 'Consumo médio ' + nomeBaseConsumo(l.baseConsumo) + ' ' + textoBaseConsumo(l);
       if (!(l.consumoMedio > 0)) return `<span class="muted" title="${esc(tit + ': sem consumo')}" aria-label="${esc(tit + ': sem consumo')}">—</span>`;
       const unid = (l.unidade || '') + sufixoBaseConsumo(l.baseConsumo);
       return `<span title="${esc(tit)}" aria-label="${esc(tit + ': ' + fmtNum(l.consumoMedio) + ' ' + unid)}">${esc(fmtNum(l.consumoMedio))} <span class="muted">${esc(unid)}</span></span>`;
     }
-    case 'coberturaDias': { const c = classeCobertura(l.coberturaDias); return `<span class="cob ${c.cls}">${esc(c.txt)}</span>`; }
+    case 'coberturaDias': { const c = classeCobertura(l.coberturaDias), t = tituloCobertura(l); return `<span class="cob ${c.cls}" title="${esc(t)}" aria-label="${esc(c.txt + ' — ' + t)}">${esc(c.txt)}</span>`; }
   }
   return '';
 }
@@ -1011,7 +1133,7 @@ function renderTabela(){
     const ativo = S.ord === c.campo;
     const sort = ativo ? (S.dir === 'asc' ? 'ascending' : 'descending') : 'none';
     const seta = ativo ? (S.dir === 'asc' ? '▲' : '▼') : '↕';
-    return `<th scope="col" class="${c.num ? 'num' : ''}" aria-sort="${sort}"><button type="button" data-ord="${c.campo}">${esc(c.rot)} <span class="seta" aria-hidden="true">${seta}</span></button></th>`;
+    return `<th scope="col" class="${c.num ? 'num' : ''}" aria-sort="${sort}"><button type="button" data-ord="${c.campo}"${c.sub ? ` title="${esc(c.rot + ' ' + subCabecalhoConsumo(S.ver))}"` : ''}>${c.sub ? `<span>${esc(c.rot)}<span class="th-sub">${esc(subCabecalhoConsumo(S.ver))}</span></span>` : esc(c.rot)} <span class="seta" aria-hidden="true">${seta}</span></button></th>`;
   }).join('');
   $('ordMobile').innerHTML = cols.map(c => `<option value="${c.campo}"${c.campo === S.ord ? ' selected' : ''}>Ordenar: ${esc(c.rot)}</option>`).join('');
   $('dirMobile').textContent = S.dir === 'asc' ? '↑' : '↓';
@@ -1030,11 +1152,11 @@ function renderTabela(){
       const c = classeCobertura(l.coberturaDias);
       return `<div class="item-card" role="button" tabindex="0" data-i="${i}" aria-label="${esc('Abrir extrato de ' + l.produto)}">
         <div class="prod-nome">${esc(l.produto)}</div>
-        <div class="prod-grupo">${esc(l.grupo)}${S.ver === 'local' ? ' · ' + esc(rotuloFilialLocal(l)) : (l.nLocais > 1 ? ' · ' + esc(l.nLocais) + ' locais' : '')}</div>
+        <div class="prod-grupo">${esc(l.grupo)}${S.ver !== 'produto' ? ' · ' + esc(rotuloFilialLocal(l)) : (l.nLocais > 1 ? ' · ' + esc(l.nLocais) + ' locais' : '')}</div>
         <div class="item-card-grid">
           <div><span class="k">Saldo</span><span class="v">${esc(fmtNum(l.saldo))} ${esc(l.unidade || '')}</span></div>
           <div><span class="k">Valor</span><span class="v">${esc(fmtMoeda(l.valor))}</span></div>
-          <div><span class="k">Cobertura</span><span class="cob ${c.cls}">${esc(c.txt)}</span></div>
+          <div><span class="k">Cobertura</span><span class="cob ${c.cls}" title="${esc(tituloCobertura(l))}">${esc(c.txt)}</span></div>
           <div><span class="k">Última saída</span><span class="v">${esc(fmtData(l.ultSaida))}</span></div>
         </div></div>`;
     }).join('');
