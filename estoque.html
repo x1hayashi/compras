@@ -215,7 +215,7 @@
       <div class="info-corpo">
         Grupos de produto que não são de uso e por isso não entram neste painel:
         <ul id="listaExcluidos"></ul>
-        <p style="margin:8px 0 0;">Consumo médio = saídas por utilização nos últimos <span id="diasConsumoTxt">365</span> dias. Cobertura = saldo ÷ consumo diário.</p>
+        <p style="margin:8px 0 0;">Consumo médio = saídas por utilização (F_UTIL) nos últimos <span id="diasConsumoTxt">365</span> dias, mostrado <strong>por ano para os insumos</strong> (grupos DEFENSIVOS, ADUBOS / FERTILIZANTES, CORRETIVOS DE SOLO e OUTROS INSUMOS AGRICOLAS, comprados uma vez por ano) e <strong>por mês para os demais itens</strong>. Cobertura = saldo ÷ consumo diário equivalente, na mesma janela.</p>
       </div>
     </details>
 
@@ -351,6 +351,15 @@ const API = "https://compras-proxy-0m10.onrender.com";
 const token = localStorage.getItem("compras_token") || "";
 const POR_PAGINA = 100;
 const DIAS_PARADO_PADRAO = 180;
+// Grupos de insumo agrícola (produtosgrupos.id): consumo médio por ANO (compra única no ano).
+// Espelho de GRUPOS_INSUMO em compras-proxy/lib/estoque.js — manter os dois alinhados.
+// Os demais grupos ficam com consumo médio por MÊS. (SEMENTES / MUDAS, id 12, está fora do painel.)
+const GRUPOS_INSUMO = Object.freeze([
+  { id: 2,  nome: 'DEFENSIVOS' },
+  { id: 3,  nome: 'ADUBOS / FERTILIZANTES' },
+  { id: 13, nome: 'CORRETIVOS DE SOLO' },
+  { id: 18, nome: 'OUTROS INSUMOS AGRICOLAS' },
+].map(Object.freeze));
 
 /* ═════════════ FUNÇÕES PURAS (testadas em tests/estoque.test.mjs) ═════════════ */
 
@@ -423,11 +432,48 @@ function passaFiltrosEstado(l, f, refMs){
   return true;
 }
 
-function comoLinhaLocal(it){
-  return Object.assign({}, it, { chave: 'l' + it.filial + '|' + it.idLocal + '|' + it.idProduto, locais: [it], nLocais: 1 });
+// "SIGLA - Nome" (mesma regra de rotuloLocal no proxy): sem sigla → nome; sem nome → sigla;
+// iguais (sem diferenciar maiúsculas) → um só; nunca hífen solto.
+function rotuloLocal(sigla, nome){
+  const s = sigla == null ? '' : String(sigla).trim();
+  const n = nome == null ? '' : String(nome).trim();
+  if (s && n) return s.toLowerCase() === n.toLowerCase() ? n : s + ' - ' + n;
+  return s || n;
+}
+// "HGO · ALMX - Almoxarifado"
+function rotuloFilialLocal(l){
+  return [l.filialSigla, rotuloLocal(l.siglaLocal, l.local)].filter(Boolean).join(' · ');
 }
 
-// soma os locais de cada produto (dentro do que os filtros deixaram passar)
+function ehInsumo(idGrupo){
+  const n = num(idGrupo);
+  return n !== null && GRUPOS_INSUMO.some(g => g.id === n);
+}
+
+// Consumo médio na base do item (insumo → por ano; demais → por mês) e cobertura em dias.
+//   consumoAnual  = consumo × (365 / diasConsumo)
+//   consumoMensal = consumo / (diasConsumo / 30)
+//   coberturaDias = saldo / (consumo / diasConsumo)
+// Altera e devolve o próprio objeto (chamar só sobre cópias).
+function aplicarConsumo(a){
+  const consumo = num(a.consumo) || 0, dias = num(a.diasConsumo) || 365, saldo = num(a.saldo) || 0;
+  const tem = consumo > 0 && dias > 0;
+  a.consumoAnual = tem ? consumo * (365 / dias) : 0;
+  a.consumoMensal = tem ? consumo / (dias / 30) : 0;
+  a.baseConsumo = ehInsumo(a.idGrupo) ? 'ano' : 'mes';
+  a.consumoMedio = a.baseConsumo === 'ano' ? a.consumoAnual : a.consumoMensal;
+  a.coberturaDias = tem && saldo > 0 ? saldo / (consumo / dias) : null;
+  return a;
+}
+function sufixoBaseConsumo(base){ return base === 'ano' ? '/ano' : '/mês'; }
+function nomeBaseConsumo(base){ return base === 'ano' ? 'anual' : 'mensal'; }
+
+function comoLinhaLocal(it){
+  return aplicarConsumo(Object.assign({}, it, { chave: 'l' + it.filial + '|' + it.idLocal + '|' + it.idProduto, locais: [it], nLocais: 1 }));
+}
+
+// soma os locais de cada produto (dentro do que os filtros deixaram passar);
+// consumo somado antes de recalcular consumo médio (base do grupo do produto) e cobertura
 function agregarPorProduto(linhas){
   const m = new Map();
   for (const it of linhas){
@@ -454,13 +500,12 @@ function agregarPorProduto(linhas){
     a.nLocais = a.locais.length;
     a.locais.sort((x, y) => (num(y.valor) || 0) - (num(x.valor) || 0));
     a.custoMedio = a.saldo !== 0 ? a.valor / a.saldo : null;
-    a.consumoMensal = a.consumo > 0 ? a.consumo / (a.diasConsumo / 30) : 0;
-    a.coberturaDias = a.consumo > 0 && a.saldo > 0 ? a.saldo / (a.consumo / a.diasConsumo) : null;
+    aplicarConsumo(a);
     if (a.nLocais === 1){
       const u = a.locais[0];
-      a.filial = u.filial; a.filialSigla = u.filialSigla; a.idLocal = u.idLocal; a.local = u.local;
+      a.filial = u.filial; a.filialSigla = u.filialSigla; a.idLocal = u.idLocal; a.local = u.local; a.siglaLocal = u.siglaLocal || null;
     } else {
-      a.filial = null; a.idLocal = null;
+      a.filial = null; a.idLocal = null; a.siglaLocal = null;
       a.filialSigla = Array.from(new Set(a.locais.map(x => x.filialSigla))).join('/');
       a.local = a.nLocais + ' locais';
     }
@@ -526,10 +571,15 @@ function tipoCampo(campo){
 function valorOrdenacao(l, campo){
   const t = tipoCampo(campo);
   if (t === 'texto'){
-    const v = campo === 'local' ? [l.filialSigla, l.local].filter(Boolean).join(' ') : l[campo];
+    const v = campo === 'local' ? [l.filialSigla, rotuloLocal(l.siglaLocal, l.local)].filter(Boolean).join(' ') : l[campo];
     return v ? String(v) : null;
   }
   if (t === 'data') return parseIsoLocal(l[campo]);
+  // consumo médio: ordena pela taxa diária da janela (comparável entre /ano e /mês), não pelo número exibido
+  if (campo === 'consumoMedio'){
+    const c = num(l.consumo), d = num(l.diasConsumo) || 365;
+    return c === null ? null : (c > 0 ? c / d : 0);
+  }
   return num(l[campo]);
 }
 
@@ -599,14 +649,15 @@ function csvNum(v, casas){
 function gerarCsv(linhas, ver){
   const cab = ['Produto', 'Código', 'Grupo'];
   if (ver === 'local') cab.push('Filial', 'Local'); else cab.push('Locais');
-  cab.push('Saldo', 'Unidade', 'Custo médio (R$)', 'Valor (R$)', 'Última entrada', 'Última saída', 'Última movimentação', 'Consumo médio mensal', 'Cobertura (dias)');
+  cab.push('Saldo', 'Unidade', 'Custo médio (R$)', 'Valor (R$)', 'Última entrada', 'Última saída', 'Última movimentação', 'Consumo médio', 'Base do consumo', 'Cobertura (dias)');
   const out = [cab.map(csvTexto).join(';')];
   for (const l of linhas){
     const r = [csvTexto(l.produto), csvTexto(l.idProduto), csvTexto(l.grupo)];
-    if (ver === 'local') r.push(csvTexto(l.filialSigla), csvTexto(l.local)); else r.push(csvNum(l.nLocais, 0));
+    if (ver === 'local') r.push(csvTexto(l.filialSigla), csvTexto(rotuloLocal(l.siglaLocal, l.local))); else r.push(csvNum(l.nLocais, 0));
     r.push(csvNum(l.saldo, 4), csvTexto(l.unidade), csvNum(l.custoMedio, 4), csvNum(l.valor, 2),
       csvTexto(l.ultEntrada ? fmtData(l.ultEntrada) : ''), csvTexto(l.ultSaida ? fmtData(l.ultSaida) : ''),
-      csvTexto(l.ultMov ? fmtData(l.ultMov) : ''), csvNum(l.consumoMensal, 2), csvNum(l.coberturaDias, 0));
+      csvTexto(l.ultMov ? fmtData(l.ultMov) : ''), csvNum(l.consumoMedio, 2),
+      csvTexto(l.baseConsumo === 'ano' ? 'ano' : 'mês'), csvNum(l.coberturaDias, 0));
     out.push(r.join(';'));
   }
   return '﻿' + out.join('\r\n') + '\r\n';
@@ -701,7 +752,8 @@ function estadoPadrao(){
 }
 function estadoDeHash(hash){
   const e = estadoPadrao();
-  const CAMPOS = ['produto', 'local', 'saldo', 'custoMedio', 'valor', 'ultEntrada', 'ultSaida', 'ultMov', 'consumoMensal', 'coberturaDias'];
+  const CAMPOS = ['produto', 'local', 'saldo', 'custoMedio', 'valor', 'ultEntrada', 'ultSaida', 'ultMov', 'consumoMedio', 'coberturaDias'];
+  const ANTIGOS = { consumoMensal: 'consumoMedio', consumoAnual: 'consumoMedio' }; // links salvos antes da base por item
   String(hash || '').replace(/^#/, '').split('&').forEach(par => {
     if (!par) return;
     const i = par.indexOf('=');
@@ -716,6 +768,7 @@ function estadoDeHash(hash){
     else if (k === 'parados' && /^\d{1,4}$/.test(v)) e.f.parados = Number(v);
     else if (k === 'ver' && (v === 'local' || v === 'produto')) e.ver = v;
     else if (k === 'ord' && CAMPOS.includes(v)) e.ord = v;
+    else if (k === 'ord' && Object.prototype.hasOwnProperty.call(ANTIGOS, v)) e.ord = ANTIGOS[v];
     else if (k === 'dir' && (v === 'asc' || v === 'desc')) e.dir = v;
   });
   return e;
@@ -818,7 +871,7 @@ function locaisDaFilial(filial){
   for (const it of S.itens){
     if (filial && it.filialSigla !== filial) continue;
     const k = String(it.idLocal);
-    if (!m.has(k)) m.set(k, (filial ? '' : (it.filialSigla || '') + ' · ') + (it.local || ('Local ' + k)));
+    if (!m.has(k)) m.set(k, (filial ? '' : (it.filialSigla || '') + ' · ') + (rotuloLocal(it.siglaLocal, it.local) || ('Local ' + k)));
   }
   return Array.from(m.entries()).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
 }
@@ -851,7 +904,7 @@ const COLUNAS = [
   { campo: 'valor', rot: 'Valor', num: true },
   { campo: 'ultEntrada', rot: 'Última entrada' },
   { campo: 'ultSaida', rot: 'Última saída' },
-  { campo: 'consumoMensal', rot: 'Consumo médio mensal', num: true },
+  { campo: 'consumoMedio', rot: 'Consumo médio', num: true },
   { campo: 'coberturaDias', rot: 'Cobertura', num: true },
 ];
 function colunasAtivas(){ return COLUNAS.filter(c => !c.soLocal || S.ver === 'local'); }
@@ -934,13 +987,18 @@ function renderGrupos(linhas){
 function celula(l, campo){
   switch (campo){
     case 'produto': return `<div class="prod-nome">${esc(l.produto)}</div><div class="prod-grupo">${esc(l.grupo)} · cód. ${esc(l.idProduto)}${S.ver === 'produto' && l.nLocais > 1 ? ' · ' + esc(l.nLocais) + ' locais' : ''}</div>`;
-    case 'local': return `<span class="nowrap">${esc(l.filialSigla)}</span> · ${esc(l.local)}`;
+    case 'local': return `<span class="nowrap">${esc(l.filialSigla)}</span> · ${esc(rotuloLocal(l.siglaLocal, l.local))}`;
     case 'saldo': return esc(fmtNum(l.saldo)) + ' <span class="muted">' + esc(l.unidade || '') + '</span>';
     case 'custoMedio': return esc(fmtMoeda(l.custoMedio));
     case 'valor': return esc(fmtMoeda(l.valor));
     case 'ultEntrada': return esc(fmtData(l.ultEntrada));
     case 'ultSaida': return esc(fmtData(l.ultSaida));
-    case 'consumoMensal': return l.consumoMensal > 0 ? esc(fmtNum(l.consumoMensal)) + ' <span class="muted">' + esc(l.unidade || '') + '/mês</span>' : '<span class="muted">—</span>';
+    case 'consumoMedio': {
+      const tit = 'Consumo médio ' + nomeBaseConsumo(l.baseConsumo);
+      if (!(l.consumoMedio > 0)) return `<span class="muted" title="${esc(tit + ': sem consumo')}" aria-label="${esc(tit + ': sem consumo')}">—</span>`;
+      const unid = (l.unidade || '') + sufixoBaseConsumo(l.baseConsumo);
+      return `<span title="${esc(tit)}" aria-label="${esc(tit + ': ' + fmtNum(l.consumoMedio) + ' ' + unid)}">${esc(fmtNum(l.consumoMedio))} <span class="muted">${esc(unid)}</span></span>`;
+    }
     case 'coberturaDias': { const c = classeCobertura(l.coberturaDias); return `<span class="cob ${c.cls}">${esc(c.txt)}</span>`; }
   }
   return '';
@@ -972,7 +1030,7 @@ function renderTabela(){
       const c = classeCobertura(l.coberturaDias);
       return `<div class="item-card" role="button" tabindex="0" data-i="${i}" aria-label="${esc('Abrir extrato de ' + l.produto)}">
         <div class="prod-nome">${esc(l.produto)}</div>
-        <div class="prod-grupo">${esc(l.grupo)}${S.ver === 'local' ? ' · ' + esc(l.filialSigla) + ' · ' + esc(l.local) : (l.nLocais > 1 ? ' · ' + esc(l.nLocais) + ' locais' : '')}</div>
+        <div class="prod-grupo">${esc(l.grupo)}${S.ver === 'local' ? ' · ' + esc(rotuloFilialLocal(l)) : (l.nLocais > 1 ? ' · ' + esc(l.nLocais) + ' locais' : '')}</div>
         <div class="item-card-grid">
           <div><span class="k">Saldo</span><span class="v">${esc(fmtNum(l.saldo))} ${esc(l.unidade || '')}</span></div>
           <div><span class="k">Valor</span><span class="v">${esc(fmtMoeda(l.valor))}</span></div>
@@ -1086,9 +1144,9 @@ function fecharExtrato(){
 function renderExtCabecalho(){
   const loc = EXT.locais[EXT.idx];
   $('extLocais').innerHTML = EXT.locais.length > 1 ? EXT.locais.map((l, i) =>
-    `<button type="button" class="aba-local" data-loc="${i}" aria-pressed="${i === EXT.idx}">${esc(l.filialSigla)} · ${esc(l.local)} — ${esc(fmtNum(l.saldo))} ${esc(l.unidade || '')}</button>`).join('') : '';
+    `<button type="button" class="aba-local" data-loc="${i}" aria-pressed="${i === EXT.idx}">${esc(rotuloFilialLocal(l))} — ${esc(fmtNum(l.saldo))} ${esc(l.unidade || '')}</button>`).join('') : '';
   $('extResumo').innerHTML = [
-    ['Filial / local', (loc.filialSigla || '') + ' · ' + (loc.local || '')],
+    ['Filial / local', rotuloFilialLocal(loc)],
     ['Saldo atual', fmtNum(loc.saldo) + ' ' + (loc.unidade || '')],
     ['Custo médio', fmtMoeda(loc.custoMedio)],
     ['Valor', fmtMoeda(loc.valor)],
