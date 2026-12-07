@@ -17,7 +17,7 @@ function extrair(nome){
   throw new Error(`fim de ${nome} não encontrado`);
 }
 const nomes = ['esc','temVinculoGsb','estadoVinculoGsb','isoDataGsb','fmtDataGsb','somarDiasIso','periodoParaVinculo',
-  'idBaseGsb','acharCardVinculoHistorico','htmlBotaoVerVinculo','htmlBlocoVinculoGsb','htmlLinhaVinculoApp',
+  'idBaseGsb','normalizarNumeroSolicitacao','acharCardVinculoHistorico','htmlBotaoVerVinculo','htmlBlocoVinculoGsb','htmlLinhaVinculoApp',
   'fmtMoedaGsb','fmtDataOuTexto','partesResumoGsb','htmlLinhaDoTempoGsb','htmlDetalheHistoricoGsb','htmlResumoHistoricoGsb'];
 const ctx = vm.createContext({});
 vm.runInContext(nomes.map(extrair).join('\n'), ctx);
@@ -124,4 +124,30 @@ test('index.html: render() mostra o bloco e o Histórico mostra a linha (card e 
   assert.match(html, /garantirCandidatasVinculo\(\)/);
   assert.equal((html.match(/(?<!function )htmlLinhaVinculoApp\(s\)/g) || []).length, 2);
   assert.doesNotMatch(html, /localStorage[^\n]*vincul/i);
+});
+
+test('normalizarNumeroSolicitacao: zeros à esquerda só em nº puro', () => {
+  const n = F.normalizarNumeroSolicitacao;
+  assert.equal(n('049489'), '49489'); assert.equal(n(' 049489 '), '49489'); assert.equal(n('49489'), '49489');
+  assert.equal(n(49489), '49489'); assert.equal(n('0'), '0'); assert.equal(n('00'), '0');
+  assert.equal(n('ABC-049'), 'ABC-049'); assert.equal(n(''), ''); assert.equal(n(null), ''); assert.equal(n(undefined), '');
+});
+
+test('acharCardVinculoHistorico: "049489"/HBA acha o card "49489"/HBA; HGO "49481" segue igual', () => {
+  const G = ['aberto', 'em_cotacao'];
+  const dados = [
+    { idSolicitacaoCompra:'46549', numeroSolicitacao:'49489', filialSigla:'HBA', grupo:'aberto' },
+    { idSolicitacaoCompra:'46560', numeroSolicitacao:'49489', filialSigla:'HGO', grupo:'aberto' },
+    { idSolicitacaoCompra:'46541', numeroSolicitacao:'49481', filialSigla:'HGO', grupo:'aberto' },
+  ];
+  assert.equal(F.acharCardVinculoHistorico(dados, { idSolicitacaoCompra:'', numeroSolicitacao:'049489', filialSigla:'HBA' }, 'aberto', G).idSolicitacaoCompra, '46549');
+  assert.equal(F.acharCardVinculoHistorico(dados, { idSolicitacaoCompra:'', numeroSolicitacao:'49481', filialSigla:'HGO' }, 'aberto', G).idSolicitacaoCompra, '46541');
+  assert.equal(F.acharCardVinculoHistorico(dados, { idSolicitacaoCompra:'', numeroSolicitacao:'049481', filialSigla:'HGO' }, 'aberto', G).idSolicitacaoCompra, '46541');
+  assert.equal(F.acharCardVinculoHistorico(dados, { idSolicitacaoCompra:'', numeroSolicitacao:'49488', filialSigla:'HBA' }, 'aberto', G), null);
+  assert.equal(F.acharCardVinculoHistorico(dados.slice(2), { idSolicitacaoCompra:'', numeroSolicitacao:'49481', filialSigla:'HBA' }, 'aberto', G), null);
+});
+
+test('marcarLancada e "Ver no Histórico" usam o nº normalizado', () => {
+  assert.match(extrair('marcarLancada'), /numero_solicitacao_gsb: normalizarNumeroSolicitacao\(numero\) \|\| null/);
+  assert.match(extrair('verVinculoNoHistorico'), /definirFiltrosHistorico\(\{ numero: normalizarNumeroSolicitacao\(/);
 });

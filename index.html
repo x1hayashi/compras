@@ -3076,7 +3076,7 @@ function gerarPdfSolicitacao(id){
 async function marcarLancada(id){
   const numero = prompt('Número da solicitação no GSB (opcional):');
   try{
-    await api(`/solicitacoes/${id}`, { method:'PUT', body: JSON.stringify({ status:'lançada', id_comprador: currentUser.id, numero_solicitacao_gsb: numero || null }) });
+    await api(`/solicitacoes/${id}`, { method:'PUT', body: JSON.stringify({ status:'lançada', id_comprador: currentUser.id, numero_solicitacao_gsb: normalizarNumeroSolicitacao(numero) || null }) });
     showToast('Marcada como lançada');
     await carregarSolicitacoes();
   }catch(e){ showToast(e.message, true); }
@@ -3153,14 +3153,21 @@ function periodoParaVinculo(dataIso, inicio, fim, hojeIso){
   return { inicio: somarDiasIso(dataIso, -7), fim: dataIso > hojeIso ? dataIso : hojeIso };
 }
 function idBaseGsb(id){ return String(id == null ? '' : id).trim().replace(/-p.*$/, ''); }
+// Nº da solicitação GSB comparável (espelho do proxy lib/vinculoGsb.js): trim; só dígitos → sem zeros à esquerda
+// ("049489" → "49489", "00" → "0"); não numérico fica só com trim. Não usar em ids.
+function normalizarNumeroSolicitacao(v){
+  const s = String(v == null ? '' : v).trim();
+  if (!/^\d+$/.test(s)) return s;
+  return s.replace(/^0+/, '') || '0';
+}
 // Card do Histórico da solicitação GSB (id base; sem id, nº + filial). Prefere a etapa atual, senão a mais adiantada.
 function acharCardVinculoHistorico(dados, alvo, grupoAtual, grupos){
   const id = idBaseGsb(alvo && alvo.idSolicitacaoCompra);
-  const num = String((alvo && alvo.numeroSolicitacao) || '').trim();
+  const num = normalizarNumeroSolicitacao(alvo && alvo.numeroSolicitacao);
   const achados = (dados || []).filter(s => {
     if (!s || /^(pedido|cotacao)-/.test(String(s.idSolicitacaoCompra))) return false;
     if (id) return idBaseGsb(s.idSolicitacaoCompra) === id;
-    return !!num && String(s.numeroSolicitacao || '').trim() === num
+    return !!num && normalizarNumeroSolicitacao(s.numeroSolicitacao) === num
       && (!s.filialSigla || !alvo.filialSigla || s.filialSigla === alvo.filialSigla);
   });
   if (!achados.length) return null;
@@ -3382,7 +3389,8 @@ async function verVinculoNoHistorico(btn){
   const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
   const per = periodoParaVinculo(isoDataGsb(d.data), ini.value, fim.value, hojeIso);
   ini.value = per.inicio; fim.value = per.fim;
-  definirFiltrosHistorico({ numero: String(alvo.numeroSolicitacao).replace(/\D/g, '') });
+  // sem zeros à esquerda: o filtro é "contém" e "049489" não está contido em "49489"
+  definirFiltrosHistorico({ numero: normalizarNumeroSolicitacao(String(alvo.numeroSolicitacao).replace(/\D/g, '')) });
   await setTab('historico');
   const dados = historicoExibicao();
   const card = acharCardVinculoHistorico(dados, alvo, currentGrupoHistorico, GRUPOS_HISTORICO);
