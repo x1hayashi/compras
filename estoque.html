@@ -1156,7 +1156,8 @@ function gerarCsv(linhas, ver){
   return '\uFEFF' + out.join('\r\n') + '\r\n';
 }
 // CSV da lista visível com grupos: mesmos cabeçalhos + "Grupo equivalente" no fim. A linha do grupo vem
-// como "Grupo equivalente: Nome" (sem código; unidades diferentes → "UN, LT" e sem somas), seguida de
+// como "Grupo equivalente: Nome" (sem código; unidades equivalentes 1:1 → "kg/L" com somas; unidades
+// incompatíveis → "UN, CX" e sem somas), seguida de
 // TODOS os seus produtos (filtrados), cada um com o nome do grupo na última coluna.
 function gerarCsvGrupos(linhas, ver){
   const out = [cabecalhoCsv(ver).concat('Grupo equivalente').map(csvTexto).join(';')];
@@ -1327,11 +1328,54 @@ function indexarGrupos(grupos, itens){
   return { porProduto, porId, nAtivos };
 }
 
-// Unidades distintas (maiúsculas, sem espaços nas pontas), na ordem em que aparecem.
+// Unidades que o grupo SOMA na proporção 1:1. Cada classe junta famílias (rótulo canônico + grafias do GSB,
+// já normalizadas: maiúsculas, sem espaços nas pontas e sem ponto final). Unidades de classes diferentes
+// (ou fora da tabela e diferentes entre si) NÃO se somam. Para ampliar: acrescente um alias, uma família
+// na mesma classe ou uma classe nova. Não junte aqui unidades que não sejam 1:1 de verdade (ML, UN, CX, TN…).
+const EQUIVALENCIA_UNIDADES = [
+  { classe: 'kg-l', familias: [
+    { rotulo: 'kg', aliases: ['KG', 'KGS', 'KILO', 'KILOS', 'QUILO', 'QUILOS'] },
+    { rotulo: 'L',  aliases: ['L', 'LT', 'LTS', 'LITRO', 'LITROS'] },
+  ] },
+];
+// ' kg. ' → 'KG'; vazio/nulo → ''.
+function normalizarUnidade(u){
+  return String(u == null ? '' : u).trim().toUpperCase().replace(/\s+/g, ' ').replace(/\.+$/, '').trim();
+}
+// { classe, rotulo, ordem }: unidade da tabela → classe/rótulo canônico; fora da tabela → classe só dela.
+function familiaUnidade(u){
+  const n = normalizarUnidade(u);
+  for (const c of EQUIVALENCIA_UNIDADES){
+    for (let i = 0; i < c.familias.length; i++){
+      if (c.familias[i].aliases.includes(n)) return { classe: c.classe, rotulo: c.familias[i].rotulo, ordem: i };
+    }
+  }
+  return { classe: 'unidade:' + n, rotulo: n || 'sem unidade', ordem: 0 };
+}
+// Todas na mesma classe → { ok: true, rotulo } (rótulos canônicos na ordem da tabela, ex. 'kg', 'L', 'kg/L');
+// senão { ok: false, rotulo: null }.
+function unidadesCompativeis(unidades){
+  const fams = (unidades || []).map(familiaUnidade);
+  if (!fams.length) return { ok: true, rotulo: '' };
+  if (fams.some(f => f.classe !== fams[0].classe)) return { ok: false, rotulo: null };
+  const rotulos = [];
+  for (const f of fams.slice().sort((a, b) => a.ordem - b.ordem)) if (!rotulos.includes(f.rotulo)) rotulos.push(f.rotulo);
+  return { ok: true, rotulo: rotulos.join('/') };
+}
+// Unidade mostrada na linha do grupo: uma só grafia (normalizada) → a do 1º membro (ex. 'LT');
+// grafias equivalentes misturadas → rótulo canônico ('kg', 'L', 'kg/L'); incompatíveis → null.
+function rotuloUnidadeGrupo(linhas){
+  const ls = linhas || [];
+  const c = unidadesCompativeis(ls.map(l => l && l.unidade));
+  if (!c.ok) return null;
+  if (unidadesDoGrupo(ls).length <= 1) return (ls[0] && ls[0].unidade) || '';
+  return c.rotulo;
+}
+// Unidades distintas (normalizadas: maiúsculas, sem espaços nas pontas), na ordem em que aparecem.
 function unidadesDoGrupo(linhas){
   const out = [];
   for (const l of linhas || []){
-    const u = String(l && l.unidade != null ? l.unidade : '').trim().toUpperCase() || 'sem unidade';
+    const u = normalizarUnidade(l && l.unidade) || 'sem unidade';
     if (!out.includes(u)) out.push(u);
   }
   return out;
@@ -1346,15 +1390,16 @@ function grupoMisturaInsumo(linhas){
 
 // Linha do grupo a partir das linhas de produto (já agregadas no modo atual) que passaram nos filtros.
 // Saldo/valor/consumo somados; cobertura = Σ saldoFilial ÷ Σ consumo diário da filial (mesma base do produto).
-// Unidades diferentes → NÃO soma saldo/consumo/cobertura (null) e guarda saldoBruto só para "tem saldo?".
+// Unidades equivalentes 1:1 (EQUIVALENCIA_UNIDADES, ex. KG + LT) somam e a unidade vira 'kg/L'.
+// Unidades incompatíveis (ex. UN + CX) → NÃO soma saldo/consumo/cobertura (null) e guarda saldoBruto só para "tem saldo?".
 function somarGrupo(membros, grupo, chave){
   const ms = (membros || []).slice();
   const unidades = unidadesDoGrupo(ms);
-  const diferentes = unidades.length > 1;
+  const diferentes = !unidadesCompativeis(ms.map(m => m && m.unidade)).ok;
   const r6 = v => Math.round(v * 1e6) / 1e6;
   const a = { tipo: 'grupo', chave: chave || ('g' + grupo.id), grupoEquiv: { id: grupo.id, nome: grupo.nome },
     produto: grupo.nome, idProduto: null, membros: ms, nProdutos: ms.length,
-    unidades, unidadesDiferentes: diferentes, unidade: diferentes ? null : (ms[0] && ms[0].unidade) || '',
+    unidades, unidadesDiferentes: diferentes, unidade: diferentes ? null : rotuloUnidadeGrupo(ms),
     misturaInsumo: grupoMisturaInsumo(ms), diasConsumo: num(ms[0] && ms[0].diasConsumo) || 365,
     valor: 0, saldoBruto: 0, nLocais: 0, locais: [], ultMov: null, ultEntrada: null, ultSaida: null };
   const idsGsb = new Set(ms.map(m => String(m.idGrupo)));
@@ -1837,7 +1882,7 @@ function htmlSubGrupo(l){
   if (l.misturaInsumo && !l.unidadesDiferentes) partes.push(`<span class="aviso-mistura" title="Insumos têm consumo anual e os outros itens, mensal. Como o grupo mistura os dois, o consumo do grupo é mostrado por mês.">grupo mistura insumo e outros itens: consumo mostrado por mês</span>`);
   return partes.join(' · ');
 }
-// células da linha do grupo (somas); unidades diferentes → aviso no saldo e "—" no resto
+// células da linha do grupo (somas; KG + LT somam 1:1 e mostram "kg/L"); unidades incompatíveis → aviso no saldo e "—" no resto
 function celulaGrupo(l, campo){
   const dif = l.unidadesDiferentes;
   const titDif = 'Os produtos deste grupo usam ' + textoUnidadesDiferentes(l) + '. O painel não soma saldo, consumo nem cobertura; abra o grupo para ver cada produto.';
@@ -2186,7 +2231,7 @@ function htmlModalAgrupar(){
   } else if (!v.ok){
     h += `<p class="g-aviso">${esc(v.erro)}</p>`;
   }
-  if (unid.length > 1) h += `<p class="g-aviso"><span aria-hidden="true">⚠</span> Unidades diferentes (${esc(unid.join(', '))}). Dá para criar o grupo, mas o painel não soma saldo, consumo nem cobertura: mostra cada produto separado dentro do grupo.</p>`;
+  if (!unidadesCompativeis(linhas.map(p => p.unidade)).ok) h += `<p class="g-aviso"><span aria-hidden="true">⚠</span> Unidades diferentes (${esc(unid.join(', '))}). Dá para criar o grupo, mas o painel não soma saldo, consumo nem cobertura: mostra cada produto separado dentro do grupo.</p>`;
   h += htmlMsgsModal();
   h += `<div class="g-rodape"><button type="submit" class="btn-primary" data-foco="salvar"${M.ocupado || !v.ok ? ' disabled' : ''}>${M.ocupado ? '<span class="spinner-inline" aria-hidden="true"></span>Criando…' : 'Criar grupo'}</button>`
     + `<button type="button" class="btn-ghost" data-g-acao="fechar"${M.ocupado ? ' disabled' : ''}>Cancelar</button></div></form>`;

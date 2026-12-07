@@ -31,14 +31,15 @@ const nomes = ['esc','num','normalizar','textoBusca','parseIsoLocal','diasDesde'
   'somarGrupo','agruparLinhas','marcarGrupoEquiv','filtrarItensComGrupos','linhaParaEstado','aplicarFiltrosComGrupos',
   'agruparDeHash','hashComGrupos','validarNomeGrupo','validarSelecaoGrupo','estadoRecursoGrupos','mensagemErroGrupos',
   'produtosDoEstoque','buscarProdutosParaGrupo','iconeGrupo','htmlSeloGrupo','textoUnidadesDiferentes','htmlSubGrupo',
-  'celulaGrupo','htmlNomeGrupo'];
+  'celulaGrupo','htmlNomeGrupo','normalizarUnidade','familiaUnidade','unidadesCompativeis','rotuloUnidadeGrupo'];
 function extrairConst(nome){
   const ini = html.indexOf(`const ${nome} =`);
   assert.ok(ini >= 0, `const ${nome} não encontrada`);
   return html.slice(ini, html.indexOf(';\n', ini) + 1);
 }
 const ctx = vm.createContext({});
-vm.runInContext([extrairConst('GRUPOS_INSUMO'), ...nomes.map(extrair)].join('\n') + '\nthis.GRUPOS_INSUMO = GRUPOS_INSUMO; var S = { ver: "local" };', ctx);
+vm.runInContext([extrairConst('GRUPOS_INSUMO'), extrairConst('EQUIVALENCIA_UNIDADES'), ...nomes.map(extrair)].join('\n')
+  + '\nthis.GRUPOS_INSUMO = GRUPOS_INSUMO; this.EQUIVALENCIA_UNIDADES = EQUIVALENCIA_UNIDADES; var S = { ver: "local" };', ctx);
 const F = ctx;
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
@@ -799,6 +800,125 @@ test('grupos: hash retrocompatível (grupos=0 desliga; sem parâmetro = ligado)'
   assert.deepEqual(plain(F.estadoDeHash('#saldo=1&ver=filial&grupos=0')), plain(F.estadoPadrao()));
   const h = F.hashComGrupos(F.hashDeEstado(F.estadoDeHash('#ver=produto&grupos=0')), F.agruparDeHash('#ver=produto&grupos=0'));
   assert.equal(h, '#saldo=1&ver=produto&grupos=0');
+});
+
+// ── Unidades equivalentes 1:1 (KG ≡ LT) ──
+test('unidades: normalizarUnidade e familiaUnidade (aliases de massa/volume; desconhecida = classe própria)', () => {
+  assert.equal(F.normalizarUnidade(' kg. '), 'KG');
+  assert.equal(F.normalizarUnidade('Lt'), 'LT');
+  assert.equal(F.normalizarUnidade(null), '');
+  for (const u of ['KG', 'Kg', 'kgs', 'QUILO', 'quilos', 'Kilo', 'KILOS', ' kg ']) assert.deepEqual(plain(F.familiaUnidade(u)).rotulo, 'kg', u);
+  for (const u of ['L', 'l', 'LT', 'lt ', 'LITRO', 'Litros', 'LTS', 'Lt.']) assert.deepEqual(plain(F.familiaUnidade(u)).rotulo, 'L', u);
+  assert.equal(F.familiaUnidade('KG').classe, F.familiaUnidade('LT').classe);
+  assert.equal(F.familiaUnidade('LT').classe, F.familiaUnidade('lt ').classe);
+  assert.notEqual(F.familiaUnidade('UN').classe, F.familiaUnidade('CX').classe);
+  assert.notEqual(F.familiaUnidade('ML').classe, F.familiaUnidade('LT').classe);   // ML não é 1:1 com L
+  assert.notEqual(F.familiaUnidade('TN').classe, F.familiaUnidade('KG').classe);
+  assert.equal(F.familiaUnidade('un').rotulo, 'UN');
+});
+
+test('unidades: unidadesCompativeis (mesma classe soma; rótulos canônicos na ordem da tabela)', () => {
+  const uc = (xs) => plain(F.unidadesCompativeis(xs));
+  assert.deepEqual(uc(['KG']), { ok: true, rotulo: 'kg' });
+  assert.deepEqual(uc(['LT']), { ok: true, rotulo: 'L' });
+  assert.deepEqual(uc(['KG', 'LT']), { ok: true, rotulo: 'kg/L' });
+  assert.deepEqual(uc(['litro', 'Kg']), { ok: true, rotulo: 'kg/L' });          // ordem da tabela, não da lista
+  assert.deepEqual(uc(['KG', 'QUILO', 'kgs']), { ok: true, rotulo: 'kg' });
+  assert.deepEqual(uc(['LT', 'LITRO', 'LTS', ' l ']), { ok: true, rotulo: 'L' });
+  assert.deepEqual(uc(['UN', 'un ']), { ok: true, rotulo: 'UN' });
+  assert.deepEqual(uc(['KG', 'UN']), { ok: false, rotulo: null });
+  assert.deepEqual(uc(['UN', 'CX']), { ok: false, rotulo: null });
+  assert.deepEqual(uc(['LT', 'ML']), { ok: false, rotulo: null });
+  assert.deepEqual(uc(['KG', '']), { ok: false, rotulo: null });
+  assert.deepEqual(uc([]), { ok: true, rotulo: '' });
+});
+
+test('unidades: rotuloUnidadeGrupo preserva a grafia única, usa o canônico se misturar e null se incompatível', () => {
+  const r = (...us) => F.rotuloUnidadeGrupo(us.map((unidade) => ({ unidade })));
+  assert.equal(r('LT', 'lt '), 'LT');           // mesma grafia normalizada → a do 1º membro
+  assert.equal(r('Lt', 'LT'), 'Lt');
+  assert.equal(r('LT', 'LITRO', 'LTS'), 'L');
+  assert.equal(r('KG', 'QUILO'), 'kg');
+  assert.equal(r('KG', 'LT'), 'kg/L');
+  assert.equal(r('KG', 'UN'), null);
+  assert.equal(r('UN', 'CX'), null);
+  assert.equal(F.rotuloUnidadeGrupo([]), '');
+});
+
+// Fixture local: KG + LT (ureia líquida × ureia), só massa, só volume e KG + UN.
+const GU = [
+  it({ idProduto: 501, produto: 'UREIA GRANULADA', idGrupo: 18, grupo: 'OUTROS INSUMOS AGRICOLAS', unidade: 'Kg', saldo: 40, valor: 400, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 502, produto: 'UREIA LIQUIDA', idGrupo: 18, grupo: 'OUTROS INSUMOS AGRICOLAS', unidade: ' LT ', saldo: 20, valor: 100, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 503, produto: 'UREIA LIQUIDA 2', idGrupo: 18, grupo: 'OUTROS INSUMOS AGRICOLAS', unidade: 'litro', saldo: 30, valor: 150, consumo: 0, consumoFilial: 730 }),
+  it({ idProduto: 601, produto: 'CAL A', idGrupo: 18, grupo: 'OUTROS INSUMOS AGRICOLAS', unidade: 'KG', saldo: 10, valor: 10, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 602, produto: 'CAL B', idGrupo: 18, grupo: 'OUTROS INSUMOS AGRICOLAS', unidade: 'QUILO', saldo: 5, valor: 5, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 701, produto: 'OLEO A', unidade: 'LT', saldo: 4, valor: 40, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 702, produto: 'OLEO B', unidade: 'lt ', saldo: 6, valor: 60, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 703, produto: 'OLEO C', unidade: 'LTS', saldo: 1, valor: 10, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 801, produto: 'SEMENTE KG', unidade: 'KG', saldo: 8, valor: 80, consumo: 0, consumoFilial: 365 }),
+  it({ idProduto: 802, produto: 'SEMENTE SACO', unidade: 'UN', saldo: 2, valor: 20, consumo: 0, consumoFilial: 12 }),
+];
+const GRUPOS_U = [
+  { id: 11, nome: 'Ureia', produtos: [501, 502, 503] },
+  { id: 12, nome: 'Cal', produtos: [601, 602] },
+  { id: 13, nome: 'Óleo', produtos: [701, 702] },
+  { id: 14, nome: 'Óleo misto', produtos: [703] },
+  { id: 15, nome: 'Semente', produtos: [801, 802] },
+];
+
+test('grupos: KG + LT somam 1:1 (saldo, consumo, cobertura) e mostram "kg/L" sem aviso', () => {
+  const ls = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, F.indexarGrupos(GRUPOS_U, GU), true);
+  const g = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 11);
+  assert.equal(g.unidadesDiferentes, false);
+  assert.equal(g.unidade, 'kg/L');
+  assert.deepEqual(plain(g.unidades), ['KG', 'LT', 'LITRO']);
+  assert.equal(g.saldo, 90); assert.equal(g.valor, 650);
+  assert.equal(g.consumoFilial, 365 + 365 + 730); assert.equal(g.saldoFilial, 90);
+  assert.equal(g.baseConsumo, 'ano');                       // grupo 18 é insumo
+  perto(g.consumoMedio, 1460);
+  perto(g.coberturaDias, 90 / (1460 / 365));                // 22,5 d
+  assert.equal(F.ehCritico(g), true);
+  const cel = F.celulaGrupo(g, 'saldo');
+  assert.match(cel, /90/); assert.match(cel, /kg\/L/); assert.doesNotMatch(cel, /⚠|unidades diferentes/);
+  assert.doesNotMatch(F.celulaGrupo(g, 'consumoMedio'), />—</);
+  assert.doesNotMatch(F.htmlSubGrupo(g), /unidades diferentes/);
+  const csv = F.gerarCsvGrupos(ls, 'filial');
+  assert.ok(csv.includes('"Grupo equivalente: Ureia";"";"OUTROS INSUMOS AGRICOLAS";"HGO";"3 locais";90;"kg/L"'));
+});
+
+test('grupos: só massa → "kg"; só volume com a mesma grafia preserva; grafias de volume misturadas → "L"', () => {
+  const idx = F.indexarGrupos([...GRUPOS_U.slice(0, 2), { id: 13, nome: 'Óleo', produtos: [701, 702, 703] }, GRUPOS_U[4]], GU);
+  const ls = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, idx, true);
+  const cal = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 12);
+  assert.equal(cal.unidadesDiferentes, false); assert.equal(cal.unidade, 'kg'); assert.equal(cal.saldo, 15);
+  const oleo = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 13);
+  assert.equal(oleo.unidadesDiferentes, false); assert.equal(oleo.unidade, 'L'); assert.equal(oleo.saldo, 11);
+  // LT + 'lt ' (mesma grafia normalizada) → mantém a do 1º membro
+  const so = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, F.indexarGrupos(GRUPOS_U, GU), true)
+    .find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 13);
+  assert.equal(so.unidade, 'LT'); assert.equal(so.saldo, 10);
+});
+
+test('grupos: KG + UN continua com aviso, sem soma e sem crítico', () => {
+  const ls = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, F.indexarGrupos(GRUPOS_U, GU), true);
+  const s = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 15);
+  assert.equal(s.unidadesDiferentes, true);
+  assert.equal(s.unidade, null);
+  assert.equal(s.saldo, null); assert.equal(s.consumoMedio, null); assert.equal(s.coberturaDias, null);
+  assert.equal(s.saldoBruto, 10);
+  assert.equal(F.ehCritico(s), false);
+  assert.match(F.celulaGrupo(s, 'saldo'), /⚠<\/span> unidades diferentes \(KG, UN\)/);
+});
+
+test('grupos: aviso de unidades do modal usa unidadesCompativeis (KG + LT não avisa)', () => {
+  // Estrutura tolerante a espaços: a condição do aviso no modal é unidadesCompativeis(...).ok.
+  assert.match(html, /if\s*\(\s*!\s*unidadesCompativeis\s*\(\s*linhas\s*\.\s*map\s*\(\s*p\s*=>\s*p\s*\.\s*unidade\s*\)\s*\)\s*\.\s*ok\s*\)\s*h\s*\+=\s*`<p class="g-aviso">/);
+  assert.doesNotMatch(html, /if\s*\(\s*unid\s*\.\s*length\s*>\s*1\s*\)/);
+  // Comportamento da condição: KG + LT não avisa; KG + UN avisa.
+  const avisa = (...us) => !F.unidadesCompativeis(us).ok;
+  assert.equal(avisa('KG', 'LT'), false);
+  assert.equal(avisa('Kg', ' LT ', 'litro'), false);
+  assert.equal(avisa('KG', 'UN'), true);
 });
 
 test('grupos: CSV mantém os cabeçalhos e acrescenta "Grupo equivalente"; linha do grupo + produtos; injeção de fórmula', () => {
