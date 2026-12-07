@@ -23,7 +23,9 @@ const nomes = ['esc','num','normalizar','textoBusca','parseIsoLocal','diasDesde'
   'ordenarMovsAsc','serieSaldo','caminhoDegraus','inicioPeriodo','estadoPadrao','estadoDeHash','hashDeEstado',
   'rotuloLocal','rotuloFilialLocal','ehInsumo','aplicarConsumo','sufixoBaseConsumo','nomeBaseConsumo','celula',
   'chaveFilialProduto','aplicarConsumoPorFilial','precisaConsumoFilial','garantirConsumoFilial','fonteConsumoDosItens',
-  'textoLegendaConsumo','textoBaseConsumo','somarLinhas','agregarPorFilial','tituloCobertura','subCabecalhoConsumo'];
+  'textoLegendaConsumo','textoBaseConsumo','somarLinhas','agregarPorFilial','tituloCobertura','subCabecalhoConsumo',
+  'posicaoCobertura','estadoCobertura','ehCritico','contarCriticos','htmlCobertura','htmlRotuloLocal','resumoFiltros',
+  'mensagemVazio','mensagemErroCarga'];
 function extrairConst(nome){
   const ini = html.indexOf(`const ${nome} =`);
   assert.ok(ini >= 0, `const ${nome} não encontrada`);
@@ -158,7 +160,8 @@ test('rotuloLocal: "SIGLA - Nome", sem hífen solto', () => {
   const [v] = F.agregarPorProduto([{ ...ITENS[0], siglaLocal: 'ALMX' }, { ...ITENS[1], siglaLocal: 'OF' }]);
   assert.equal(v.siglaLocal, null); assert.equal(F.rotuloLocal(v.siglaLocal, v.local), '2 locais');
   // célula da tabela e ordenação por local usam o rótulo
-  assert.equal(F.celula({ filialSigla: 'HGO', siglaLocal: 'ALMX', local: 'Almox <1>' }, 'local'), '<span class="nowrap">HGO</span> · ALMX - Almox &lt;1&gt;');
+  // sigla em destaque leve; o texto continua "HGO · ALMX - Almox <1>" (escapado)
+  assert.equal(F.celula({ filialSigla: 'HGO', siglaLocal: 'ALMX', local: 'Almox <1>' }, 'local'), '<span class="loc-fil">HGO</span> · <span class="loc-sig">ALMX</span> - Almox &lt;1&gt;');
   assert.equal(F.valorOrdenacao({ filialSigla: 'HGO', siglaLocal: 'ALMX', local: 'Almox' }, 'local'), 'HGO ALMX - Almox');
 });
 
@@ -329,7 +332,7 @@ test('extrato: ordem cronológica, série do gráfico e caminho em degraus', () 
 
 test('estado ↔ URL (hash)', () => {
   const e = F.estadoDeHash('#filial=HGO&grupo=3&q=%C3%B3leo%20hid&saldo=1&parados=180&ver=produto');
-  assert.deepEqual(plain(e), { f: { filial: 'HGO', local: '', grupo: '3', q: 'óleo hid', saldo: true, parados: 180 }, ver: 'produto', ord: 'valor', dir: 'desc' });
+  assert.deepEqual(plain(e), { f: { filial: 'HGO', local: '', grupo: '3', q: 'óleo hid', saldo: true, parados: 180, critico: false }, ver: 'produto', ord: 'valor', dir: 'desc' });
   assert.equal(F.hashDeEstado(e), '#filial=HGO&grupo=3&q=%C3%B3leo%20hid&saldo=1&parados=180&ver=produto');
   const lixo = F.estadoDeHash('#filial=<script>&local=1;drop&grupo=abc&parados=-5&ver=x&ord=__proto__&dir=up&q=%E0%A4%A');
   assert.deepEqual(plain(lixo), plain(F.estadoPadrao()));
@@ -392,7 +395,7 @@ test('modo "Produto por filial": agrupa os locais da mesma filial; filiais separ
   perto(hgo.consumoMedio, 6); perto(hgo.coberturaDias, 75);
   assert.equal(hba.saldo, 4); assert.equal(hba.local, 'ALMOX BA'); assert.equal(hba.consumoMedio, 30);
   assert.equal(hba.coberturaDias, 4);
-  assert.equal(F.celula({ ...hgo }, 'local'), '<span class="nowrap">HGO</span> · 2 locais');
+  assert.equal(F.celula({ ...hgo }, 'local'), '<span class="loc-fil">HGO</span> · 2 locais');
   const [um] = F.agregarPorFilial([{ ...ITENS[0], siglaLocal: 'ALMX' }]);
   assert.equal(F.rotuloLocal(um.siglaLocal, um.local), 'ALMX - ALMOX CENTRAL');
 });
@@ -500,4 +503,115 @@ test('legenda e fonte do consumo: utilização com destino × F_UTIL', () => {
     assert.match(t, /Cobertura = saldo da filial ÷ consumo diário da filial/);
   }
   assert.match(html, /id="legendaConsumo"/);
+});
+
+// ── redesenho de UX: cobertura crítica, medidor, rótulos e estados ──
+const semTags = (h) => h.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+test('cobertura crítica: < 30 d ou sem saldo com consumo; sem consumo e excesso não são críticos', () => {
+  assert.equal(F.ehCritico({ coberturaDias: 12 }), true);
+  assert.equal(F.ehCritico({ coberturaDias: 29.9 }), true);
+  assert.equal(F.ehCritico({ coberturaDias: 30 }), false);
+  assert.equal(F.ehCritico({ coberturaDias: 400 }), false);
+  assert.equal(F.ehCritico({ coberturaDias: null, consumoMedio: 0, saldo: 10 }), false);   // parado/sem consumo ≠ crítico
+  assert.equal(F.ehCritico({ coberturaDias: null, consumoMedio: 5, saldo: 0 }), true);     // tem consumo e acabou
+  assert.equal(F.ehCritico(null), false);
+  assert.deepEqual(plain(F.estadoCobertura({ coberturaDias: null, consumoMedio: 5 })), { cls: 'cob-verm', txt: 'sem saldo', critico: true, pos: 0 });
+  assert.equal(F.estadoCobertura({ coberturaDias: null }).txt, 'sem consumo');
+  assert.equal(F.estadoCobertura({ coberturaDias: 500 }).txt, '500 d · excesso');
+  assert.equal(F.contarCriticos([{ coberturaDias: 5 }, { coberturaDias: 50 }, { coberturaDias: null, consumoMedio: 1 }, {}]), 2);
+  assert.equal(F.contarCriticos(null), 0);
+});
+
+test('medidor de cobertura: faixas 30/90/365 em 25/50/100 %', () => {
+  assert.equal(F.posicaoCobertura(null), 0);
+  assert.equal(F.posicaoCobertura(0), 0);
+  assert.equal(F.posicaoCobertura(15), 12.5);
+  assert.equal(F.posicaoCobertura(30), 25);
+  assert.equal(F.posicaoCobertura(90), 50);
+  assert.equal(F.posicaoCobertura(365), 100);
+  assert.equal(F.posicaoCobertura(9999), 100);
+});
+
+test('célula de cobertura: texto sempre presente, "crítico" escrito, title/aria-label com a base da filial', () => {
+  const crit = F.celula({ coberturaDias: 12, filialSigla: 'HGO' }, 'coberturaDias');
+  assert.match(crit, />crítico</);
+  assert.match(crit, />12 d</);
+  assert.match(crit, /aria-label="12 d, crítico — cobertura = saldo da filial ÷ consumo da filial"/);
+  assert.match(crit, /class="cob-meter" aria-hidden="true"/);
+  const ok = F.celula({ coberturaDias: 311 }, 'coberturaDias');
+  assert.match(ok, />311 d</); assert.doesNotMatch(ok, /crítico/); assert.match(ok, /cob-verde/);
+  assert.match(F.celula({ coberturaDias: 800 }, 'coberturaDias'), /800 d · excesso/);
+  const sem = F.celula({ coberturaDias: null }, 'coberturaDias');
+  assert.match(sem, />sem consumo</); assert.doesNotMatch(sem, /cob-meter/);
+  assert.match(F.celula({ coberturaDias: null, consumoMedio: 3 }, 'coberturaDias'), />sem saldo</);
+});
+
+test('local com sigla em destaque mantém o texto "SIGLA - Nome" de rotuloLocal', () => {
+  const casos = [['ALMX', 'Almoxarifado'], ['', 'Oficina'], ['OF', ''], ['ALMX', 'almx'], [null, null], [' A ', ' B '], ['X', '<b>']];
+  for (const [s, n] of casos) assert.equal(semTags(F.htmlRotuloLocal(s, n)), F.rotuloLocal(s, n), `${s}|${n}`);
+  const l = { filialSigla: 'HGO', siglaLocal: 'ALMX', local: 'Almoxarifado Central' };
+  assert.equal(semTags(F.celula(l, 'local')), F.rotuloFilialLocal(l));
+  assert.equal(semTags(F.celula({ local: 'Oficina' }, 'local')), 'Oficina');            // sem filial: sem " · " solto
+  assert.doesNotMatch(F.htmlRotuloLocal('', 'Oficina'), /-/);
+});
+
+test('filtro "só cobertura crítica": estado, hash retrocompatível e aplicação', () => {
+  assert.equal(F.estadoPadrao().f.critico, false);
+  assert.equal(F.estadoDeHash('#ver=local').f.critico, false);              // hash antigo
+  assert.equal(F.estadoDeHash('#critico=1').f.critico, true);
+  assert.equal(F.estadoDeHash('#critico=0').f.critico, false);
+  assert.equal(F.estadoDeHash('#critico=sim').f.critico, false);
+  assert.equal(F.hashDeEstado(F.estadoDeHash('#critico=1&ver=local&ord=coberturaDias&dir=asc')), '#saldo=1&critico=1&ver=local&ord=coberturaDias&dir=asc');
+  assert.equal(F.hashDeEstado(F.estadoPadrao()), '#saldo=1&ver=filial');     // padrão não muda
+  const rows = [
+    it({ idProduto: 1, produto: 'A', saldo: 1, consumo: 365 }),            // 1 d → crítico
+    it({ idProduto: 2, produto: 'B', saldo: 100, consumo: 365 }),          // 100 d
+    it({ idProduto: 3, produto: 'C', saldo: 5, consumo: 0 }),              // sem consumo
+    it({ idProduto: 4, produto: 'D', saldo: 0, valor: 0, consumo: 50 }),   // sem saldo, com consumo
+  ];
+  const p = (f) => F.aplicarFiltros(rows, filtro(f), 'filial', REF).map((x) => x.produto).join();
+  assert.equal(p({ critico: true }), 'A');
+  assert.equal(p({ critico: true, saldo: false }), 'A,D');
+  assert.equal(p({}), 'A,B,C');
+  assert.equal(F.passaFiltrosEstado({ saldo: 3, coberturaDias: 300 }, filtro({ critico: true }), REF), false);
+});
+
+test('textos de estado: resumo dos filtros, lista vazia e erro de carga', () => {
+  assert.equal(F.resumoFiltros([]), 'Só itens com saldo');
+  assert.equal(F.resumoFiltros(['Filial: HGO', 'Busca: “óleo”']), 'Filial: HGO, Busca: “óleo”');
+  assert.equal(F.mensagemVazio(0, 0).limpar, false);
+  assert.match(F.mensagemVazio(0, 2).titulo, /Nenhum item de estoque/);
+  assert.equal(F.mensagemVazio(600, 2).limpar, true);
+  assert.match(F.mensagemVazio(600, 2).titulo, /filtros/);
+  assert.equal(F.mensagemVazio(600, 0).limpar, false);
+  assert.match(F.mensagemErroCarga(new Error('Failed to fetch')), /Não consegui falar com o servidor/);
+  assert.match(F.mensagemErroCarga({ status: 502, message: 'Erro na requisição' }), /^O servidor do estoque teve um problema \(erro 502\)\.$/);
+  assert.match(F.mensagemErroCarga({ status: 403 }), /permissão/);
+  assert.equal(F.mensagemErroCarga({ status: 400, message: 'Filial inválida' }), 'Filial inválida (erro 400).');
+});
+
+test('marcação do redesenho: landmarks, estados, toggles e atalho de crítico', () => {
+  assert.match(html, /<header class="app">[\s\S]*<a class="voltar" href="index.html">← Voltar ao Compras<\/a>[\s\S]*<h1>📦 Estoque — itens de uso<\/h1>/);
+  assert.match(html, /<main id="conteudo">/);
+  assert.match(html, /class="pular" href="#tTabela"/);
+  assert.match(html, /id="fSaldo" aria-pressed="true"/);
+  assert.match(html, /id="fCritico" aria-pressed="false"/);
+  assert.match(html, /id="fBuscaLimpar" aria-label="Limpar busca"/);
+  assert.match(html, /id="resumoFiltros"/);
+  assert.match(html, /id="btnLimpar"/);
+  assert.match(html, /id="contador" role="status" aria-live="polite"/);
+  assert.match(html, /id="telaErro"[^>]*role="alert"/);
+  assert.match(html, /id="btnTentarDeNovo"/);
+  assert.match(html, /id="avisoErro"[^>]*role="alert"/);
+  assert.match(html, /id="carregando"[\s\S]*?role="status" aria-live="polite"[\s\S]*?class="sk-kpis"/);
+  assert.match(html, /data-kpi="critico"/);
+  assert.match(html, /prefers-reduced-motion: reduce/);
+  assert.match(html, /th\{position:sticky/);
+  assert.match(html, /aria-sort="\$\{sort\}"/);
+  assert.match(html, /localStorage\.getItem\("compras_token"\)/);
+  assert.match(html, /'\/gsb\/estoque\/saldos'/); assert.match(html, /'\/gsb\/estoque\/extrato\?'/);
+  assert.match(html, /if \(e\.status === 401\)\{ mostrar\('login'\); return; \}/);
+  assert.doesNotMatch(html, /<script[^>]+src=/);                                // sem dependência nova
+  assert.equal((html.match(/https:\/\/fonts\.googleapis\.com\/css2/g) || []).length, 1);
 });
