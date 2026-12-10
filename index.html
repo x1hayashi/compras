@@ -2981,12 +2981,14 @@ function render(){
           ${it.anexos.map(a => `<a href="#" onclick="abrirAnexo(${a.id}); return false;" style="font-size:13px; color:var(--accent); text-decoration:none; display:inline-block; padding:8px 0;" title="${String(a.nome).replace(/"/g,'&quot;')}">📎 ${String(a.nome).replace(/</g,'&lt;')}</a>`).join('')}
         </div>` : ''}
       </div>`).join('');
-    const acoes = currentUser.admin && s.status === 'pendente'
-      ? `<div style="display:flex; gap:8px; margin-top:10px;">
-           <button class="btn-ghost btn-sm" onclick="marcarLancada(${s.id})">Marcar como lançada</button>
-           <button class="btn-danger btn-sm" onclick="cancelar(${s.id})">Cancelar</button>
-         </div>`
-      : (s.status === 'pendente' ? `<div style="margin-top:10px;"><button class="btn-danger btn-sm" onclick="cancelar(${s.id})">Cancelar</button></div>` : '');
+    // Marcar/Desmarcar lançada: admin, ou pode_marcar_lancada na própria filial (podeMexerLancada). Cancelar: igual a antes.
+    const mexeLancada = podeMexerLancada(currentUser, s);
+    const btnMarcar = mexeLancada && s.status === 'pendente' ? `<button class="btn-ghost btn-sm" onclick="marcarLancada(${s.id})">Marcar como lançada</button>` : '';
+    const btnDesmarcar = mexeLancada && s.status === 'lançada' ? `<button class="btn-ghost btn-sm" onclick="desmarcarLancada(${s.id})">Desmarcar lançada</button>` : '';
+    const btnCancelar = s.status === 'pendente' ? `<button class="btn-danger btn-sm" onclick="cancelar(${s.id})">Cancelar</button>` : '';
+    const acoes = (btnMarcar || btnDesmarcar || btnCancelar)
+      ? `<div style="display:flex; gap:8px; margin-top:10px;">${btnMarcar}${btnDesmarcar}${btnCancelar}</div>`
+      : '';
     return `
       <div class="card" data-app-id="${esc(String(s.id))}">
         <div class="top-row">
@@ -3079,6 +3081,34 @@ async function marcarLancada(id){
     showToast('Marcada como lançada');
     await carregarSolicitacoes();
   }catch(e){ showToast(e.message, true); }
+}
+
+async function desmarcarLancada(id){
+  if (!confirm('Desmarcar esta solicitação? Ela volta para Pendentes.')) return;
+  try{
+    await api(`/solicitacoes/${id}`, { method:'PUT', body: JSON.stringify({ status:'pendente' }) });
+    showToast('Voltou para Pendentes');
+    await carregarSolicitacoes();
+  }catch(e){ showToast(e.message, true); }
+}
+
+// Filial da solicitação (espelho de filialDoApp do proxy): filial_sigla; antigos → sigla única dentro de filial_nome.
+function filialDaSolicitacao(s){
+  const sigla = String((s && s.filial_sigla) || '').trim().toUpperCase();
+  if (sigla) return sigla;
+  const nome = String((s && s.filial_nome) || '').trim().toUpperCase();
+  const achadas = ['HGO', 'HBA'].filter(f => nome.includes(f));
+  return achadas.length === 1 ? achadas[0] : '';
+}
+// Quem vê "Marcar como lançada"/"Desmarcar lançada": admin (qualquer filial) ou pode_marcar_lancada
+// com a solicitação da mesma filial do usuário. Filial desconhecida → só admin. (O proxy confere de novo.)
+function podeMexerLancada(user, s){
+  if (!user || !s) return false;
+  if (user.admin) return true;
+  if (!user.pode_marcar_lancada) return false;
+  const fs = filialDaSolicitacao(s);
+  const fu = String(user.filial || '').trim().toUpperCase();
+  return !!fs && !!fu && fs === fu;
 }
 
 async function cancelar(id){
@@ -4002,7 +4032,7 @@ async function carregarAdmin(){
     const usuariosHtml = usuarios.map(u => `
       <div class="admin-user">
         <div style="flex:1;">
-          <div><strong>${u.nome}</strong> ${u.admin ? '👑' : ''} ${u.acesso_financeiro ? '💰' : ''}</div>
+          <div><strong>${u.nome}</strong> ${u.admin ? '👑' : ''} ${u.acesso_financeiro ? '💰' : ''} ${u.pode_marcar_lancada ? '📝' : ''}</div>
           <div class="muted">${u.whatsapp} · ${u.filial || 'Sem filial'} · <span class="badge ${u.status==='aprovado'?'aprovado':u.status==='bloqueado'?'bloqueado':'pendente'}">${u.status}</span></div>
           <div class="vinculo-gsb">
             <label for="vinc${u.id}" style="margin:6px 0 2px;">Funcionário no GSB (para o filtro "Minhas")</label>
@@ -4016,6 +4046,7 @@ async function carregarAdmin(){
             ${u.status!=='bloqueado' ? `<button class="btn-danger btn-sm" onclick="adminAcao(${u.id},{status:'bloqueado'})">Bloquear</button>` : ''}
             ${!u.admin ? `<button class="btn-ghost btn-sm" onclick="adminAcao(${u.id},{admin:true})">👑 Tornar admin</button>` : ''}
             <button class="btn-ghost btn-sm" onclick="adminAcao(${u.id},{acesso_financeiro:${!u.acesso_financeiro}})">${u.acesso_financeiro ? '🚫 Remover acesso financeiro' : '💰 Liberar acesso financeiro'}</button>
+            <button class="btn-ghost btn-sm" onclick="adminAcao(${u.id},{pode_marcar_lancada:${!u.pode_marcar_lancada}})">${u.pode_marcar_lancada ? '📝 Remover marcar lançada' : '📝 Liberar marcar lançada'}</button>
             ${!u.admin ? `<button class="btn-danger btn-sm" onclick="adminExcluir(${u.id},'${u.nome.replace(/'/g,"\\'")}')">🗑 Excluir</button>` : ''}
           </div>
         </div>
