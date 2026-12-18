@@ -18,11 +18,19 @@ function extrair(nome){
 }
 const nomes = ['esc','temVinculoGsb','estadoVinculoGsb','isoDataGsb','fmtDataGsb','htmlBotaoVerVinculo','htmlBlocoVinculoGsb',
   'fmtMoedaGsb','fmtDataOuTexto','partesResumoGsb','htmlLinhaDoTempoGsb','htmlDetalheHistoricoGsb','htmlResumoHistoricoGsb',
-  'estadoHistoricoCard','abaParaTela','ehTelaEstreita'];
+  'estadoHistoricoCard','abaParaTela','ehTelaEstreita',
+  'idBaseGsb','normalizarNumeroSolicitacao','origensVinculo','htmlBotoesOrigemVinculo','htmlAlertaVinculoGsb','outrosIdsApp',
+  'htmlAvisoDuplicidadeVinculo','htmlAvisoJaVinculada','htmlResumoCandidataGsb','htmlItensCandidataGsb'];
+const constante = (nome) => {
+  const m = html.match(new RegExp(`const ${nome} = [^;]*;`));
+  assert.ok(m, `${nome} não encontrado`);
+  return m[0];
+};
 function contexto(window = {}){
   const ctx = vm.createContext({ window });
   vm.runInContext(['const HIST_VINC_FRESCO_MS = 5 * 60 * 1000; const HIST_VINC_RETENTAR_MS = 20 * 1000;',
     "const MQ_TELA_ESTREITA = '(max-width: 859px)'; const detalhesGsbAbertos = new Set();",
+    constante('TEXTO_ALERTA_VINCULO'),
     ...nomes.map(extrair), 'this.detalhesGsbAbertos = detalhesGsbAbertos;'].join('\n'), ctx);
   return ctx;
 }
@@ -89,12 +97,12 @@ test('estado do card: carregando → ok → não achei/erro', () => {
   assert.equal(F.estadoHistoricoCard('14', { ...hv, porApp:{ '14': { pendente:true } } }).tipo, 'carregando');
 });
 
-test('HTML dos estados: carregando discreto, não achei sem esconder o ✅ GSB nº', () => {
+test('HTML dos estados: carregando discreto, não achei sem esconder o ✅ Solicitação GSB nº', () => {
   const carregando = F.htmlBlocoVinculoGsb(vinc(), F.estadoVinculoGsb(vinc(), { admin:false, historico:{ tipo:'carregando' } }));
-  assert.match(carregando, /✅ GSB nº 4567/);
+  assert.match(carregando, /✅ Solicitação GSB nº 4567/);
   assert.match(carregando, /Carregando histórico GSB…/);
   const erro = F.htmlBlocoVinculoGsb(vinc(), F.estadoVinculoGsb(vinc(), { admin:false, historico:{ tipo:'erro' } }));
-  assert.match(erro, /✅ GSB nº 4567/);
+  assert.match(erro, /✅ Solicitação GSB nº 4567/);
   assert.match(erro, /Não achei essa solicitação no histórico do GSB\./);
 });
 
@@ -159,7 +167,7 @@ test('“Ver no Histórico”: no desktop continua; no celular some (Desfazer co
 test('vinculado em outra aba também mostra o resumo; escape do nº GSB', () => {
   const s = vinc({ status:'pendente', numero_solicitacao_gsb:'<b>9' });
   const h = F.htmlBlocoVinculoGsb(s, F.estadoVinculoGsb(s, { admin:false, historico:{ tipo:'ok', resumo: resumo() } }));
-  assert.match(h, /✅ GSB nº &lt;b&gt;9/);
+  assert.match(h, /✅ Solicitação GSB nº &lt;b&gt;9/);
   assert.match(h, /Aguardando entrega/);
 });
 

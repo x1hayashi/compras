@@ -67,17 +67,33 @@ Checados por `tests/recursosEssenciais.test.mjs`:
   `filtrosQueEscondem` / `NOMES_FILTRO_HISTORICO` (o “Ver” desfaz só ele se esconder o alvo; “Voltar” restaura). Não
   confundir com o Destino da nova solicitação (`#novoDestinoBusca` / `#destinoSugestoes`) nem com o filtro de Setor de
   consumo. Testado em `tests/filtro-destino.test.mjs`.
-- **Vínculo Lançadas ↔ GSB** — nas Lançadas (`render()` → `htmlVinculoGsbDoCard`), admin vê o bloco
-  **“🔗 Possível solicitação GSB”** com até 3 candidatas do proxy (`/gsb/vinculo-candidatas`, uma busca por carga em
-  `garantirCandidatasVinculo`; erro/`carregando` → sem bloco, tenta na próxima renderização): “GSB nº · data ·
-  solicitante · pontuação”, itens que bateram e os botões **“É a mesma solicitação”** (`confirmarVinculoGsb`),
-  **“Não é”** (`descartarCandidataGsb`; some com `descarteDisponivel:false` e aparece a nota “Descartar candidatas
-  ficará disponível em breve”) e **“Ver no Histórico”** (`verVinculoNoHistorico`: ajusta o período, limpa filtros,
-  põe o nº em `#filtroNumero` e reusa `planoNavegacaoDup`/destaque/“← Voltar”, que volta à aba de origem).
-  Vinculado (inclusive nº digitado à mão em “Marcar como lançada”): “✅ GSB nº X” + “Ver no Histórico” e, só admin,
-  **“Desfazer vínculo”**. Não-admin nunca vê candidatas nem botões de gravar. Tudo gravado no proxy, nunca em
-  localStorage. No Histórico, cards com `vinculoApp` mostram “📱 Pedido do app nº …” (card e detalhe,
-  `htmlLinhaVinculoApp`; só exibição). Testado em `tests/vinculo-gsb.test.mjs`.
+- **Vínculo Pendentes/Lançadas ↔ GSB** — sempre pelo **nº da SOLICITAÇÃO GSB** (nunca o nº do pedido). Em
+  Pendentes e Lançadas (`render()` → `htmlVinculoGsbDoCard`), quem pode mexer (`podeMexerLancada`: admin ou
+  `pode_marcar_lancada` na mesma filial) vê o bloco **“🔗 Possível solicitação GSB”** com até 3 candidatas do proxy
+  (`/gsb/vinculo-candidatas?filial=`, uma busca por carga em `garantirCandidatasVinculo`; erro/`carregando` → sem bloco,
+  tenta na próxima renderização): “Solicitação GSB nº · data · solicitante (✓ mesmo solicitante) · pontuação”, itens que
+  bateram, aviso “⚠ Já vinculada à solicitação do app nº …” (`jaVinculadaAosApps`) e, em 1 clique
+  (`confirmarVinculoGsb` → `PUT /gsb/vinculo-solicitacao`, toast com `aviso`/`avisoDuplicidade`): **“Confirmar e marcar
+  lançada”** (pendente) / **“É a mesma solicitação”** (lançada); **“Não é”** (`descartarCandidataGsb`, só admin; some com
+  `descarteDisponivel:false` e aparece a nota “Descartar candidatas ficará disponível em breve”) e **“Ver no Histórico”**.
+  Vinculado: “✅ Solicitação GSB nº X” (+ “· vínculo automático” se `comprador_nome === 'Automático (GSB)'`), “Ver no
+  Histórico” e, para quem pode mexer, **“Corrigir vínculo”** (`corrigirVinculoGsb`) e **“Desfazer vínculo”**.
+  `historicoVinculos.alertas[idApp]` (pedido, ambiguo, excluida, texto_invalido, data_invalida, nao_encontrado) → faixa
+  âmbar `.vinc-gsb-alerta-faixa` (título ⚠️) com “Solicitação de origem sugerida: GSB nº …” + “Usar solicitação GSB nº …”
+  quando há `solicitacoesOrigem`; `duplicidades[idApp]` → “⚠ Também vinculada à solicitação do app nº …”. Nada é apagado
+  sozinho. **“Marcar como lançada”** abre o modal `#overlayVinculoGsb` (sem `prompt()`): candidatas de
+  `/gsb/vinculo-candidatas?idApp=` em 1 clique (“Vincular e marcar lançada” / “Usar esta solicitação”), **“Marcar como
+  lançada sem vínculo ainda”** e `<details>` “Ou informar nº da solicitação manualmente” com o rótulo **“Nº da
+  solicitação no GSB (não o nº do pedido)”**; erros 400/409 (`NUMERO_EH_PEDIDO`/`VINCULO_AMBIGUO` com origens) aparecem
+  no modal (`htmlErroModalVinculo`). **“Ver no Histórico”** (`verVinculoNoHistorico`): vínculo suspeito
+  (`vinculoPrecisaConferir`) → abre o modal de candidatas/correção; senão ajusta o período, limpa filtros e usa o filtro
+  **exato** `filtroSolicitacaoExata` (`definirFiltroSolicitacaoExata`, chip `#chipSolicitacaoExata` limpável;
+  `passaSolicitacaoExata`: nunca `pedido-…`/`cotacao-…`, id base ou nº normalizado igual + filial — nunca “contém”, nunca
+  `numeroPedido`/`numeroCotacao`); digitar/limpar `#filtroNumero` e “← Voltar” limpam/restauram. Reusa
+  `planoNavegacaoDup`/destaque/“← Voltar”, que volta à aba de origem. Não-admin sem `pode_marcar_lancada` nunca vê
+  candidatas nem botões de gravar. Tudo gravado no proxy, nunca em localStorage. No Histórico, cards com `vinculoApp`
+  mostram “📱 Pedido do app nº …” (card e detalhe, `htmlLinhaVinculoApp`; só exibição). Testado em
+  `tests/vinculo-gsb.test.mjs`.
 - **Histórico GSB no card vinculado** (desktop e celular; qualquer aba em que o card esteja vinculado): dentro do
   `.vinc-gsb-ok` (`htmlResumoHistoricoGsb`): linha de resumo (etapa em português, cotação nº/data, pedido(s) nº/data,
   fornecedor, valor total, % entregue, pagamento quitado/em aberto — só o que o proxy mandar; sem admin/financeiro o
