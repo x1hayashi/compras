@@ -16,7 +16,7 @@ function extrair(nome){
   }
   throw new Error(`fim de ${nome} não encontrado`);
 }
-const nomes = ['esc','temVinculoGsb','estadoVinculoGsb','isoDataGsb','fmtDataGsb','somarDiasIso','periodoParaVinculo',
+const nomes = ['esc','extrairNumeroGsb','diaGsb','identificarTipoNumeroGsb','tipoNumeroVinculo','temVinculoGsb','estadoVinculoGsb','isoDataGsb','fmtDataGsb','somarDiasIso','periodoParaVinculo',
   'idBaseGsb','normalizarNumeroSolicitacao','acharCardVinculoHistorico','htmlBotaoVerVinculo','htmlBlocoVinculoGsb','htmlLinhaVinculoApp',
   'fmtMoedaGsb','fmtDataOuTexto','partesResumoGsb','htmlLinhaDoTempoGsb','htmlDetalheHistoricoGsb','htmlResumoHistoricoGsb'];
 const ctx = vm.createContext({});
@@ -147,7 +147,97 @@ test('acharCardVinculoHistorico: "049489"/HBA acha o card "49489"/HBA; HGO "4948
   assert.equal(F.acharCardVinculoHistorico(dados.slice(2), { idSolicitacaoCompra:'', numeroSolicitacao:'49481', filialSigla:'HBA' }, 'aberto', G), null);
 });
 
-test('marcarLancada e "Ver no Histórico" usam o nº normalizado', () => {
-  assert.match(extrair('marcarLancada'), /numero_solicitacao_gsb: normalizarNumeroSolicitacao\(numero\) \|\| null/);
+test('"Ver no Histórico" usa o nº normalizado no filtro', () => {
   assert.match(extrair('verVinculoNoHistorico'), /definirFiltrosHistorico\(\{ numero: normalizarNumeroSolicitacao\(/);
+  assert.match(extrair('verVinculoNoHistorico'), /extrairNumeroGsb\(d\.num\)/);
+  assert.match(extrair('verVinculoNoHistorico'), /identificarTipoNumeroGsb\(/);
+});
+
+test('extrairNumeroGsb: um grupo de dígitos, sem zeros à esquerda; senão ""', () => {
+  const x = F.extrairNumeroGsb;
+  assert.equal(x('49608'), '49608'); assert.equal(x('049489'), '49489'); assert.equal(x('PEDIDO 43317'), '43317');
+  assert.equal(x(' 43317 '), '43317'); assert.equal(x(43317), '43317'); assert.equal(x('00'), '0');
+  ['', '   ', null, undefined, 'pedido', '43303 E 43304', '12-34'].forEach(v => assert.equal(x(v), '', String(v)));
+});
+
+// marcarLancada num contexto isolado: prompt/api/showToast simulados
+function rodarMarcar(resposta){
+  const chamadas = [], toasts = [];
+  const c = vm.createContext({
+    prompt: (rotulo) => { c.rotulo = rotulo; return resposta; },
+    api: async (url, opt) => { chamadas.push({ url, body: JSON.parse(opt.body) }); return {}; },
+    showToast: (m, erro) => toasts.push({ m, erro: !!erro }),
+    carregarSolicitacoes: async () => {}, currentUser: { id: 7 },
+  });
+  vm.runInContext(extrair('extrairNumeroGsb') + '\n' + extrair('marcarLancada').replace(/^/, 'async '), c);
+  return c.marcarLancada(5).then(() => ({ chamadas, toasts, rotulo: c.rotulo }));
+}
+
+test('marcarLancada: cancelar, vazio, só espaços, sem dígitos ou 2 números → não envia e avisa', async () => {
+  for (const r of [null, '', '   ', 'pedido', '43303 e 43304']){
+    const { chamadas, toasts, rotulo } = await rodarMarcar(r);
+    assert.equal(chamadas.length, 0, `não deveria enviar com ${JSON.stringify(r)}`);
+    assert.equal(toasts.length, 1); assert.equal(toasts[0].erro, true);
+    assert.match(toasts[0].m, /número da solicitação ou do pedido no GSB/);
+    assert.equal(rotulo, 'Número da solicitação ou do pedido no GSB:');
+  }
+});
+
+test('marcarLancada: com número envia o nº extraído', async () => {
+  const { chamadas } = await rodarMarcar('PEDIDO 043317');
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0].url, '/solicitacoes/5');
+  assert.equal(chamadas[0].body.status, 'lançada');
+  assert.equal(chamadas[0].body.numero_solicitacao_gsb, '43317');
+});
+
+test('identificarTipoNumeroGsb: limiar, cards próximos e padrão pedido', () => {
+  const t = F.identificarTipoNumeroGsb;
+  assert.equal(t('49608', [], { filialSigla:'HGO', dataRef:'2026-11-01' }), 'solicitacao');
+  assert.equal(t('43317', [], { filialSigla:'HGO', dataRef:'2026-11-01' }), 'pedido');
+  const cards = [
+    { idSolicitacaoCompra:'40001', numeroSolicitacao:'41450', dataSolicitacao:'2025-03-10', filialSigla:'HGO' },
+    { idSolicitacaoCompra:'pedido-900', numeroPedido:'41450', dataPedido:'2026-10-20', filialSigla:'HGO' },
+  ];
+  assert.equal(t('41450', cards, { filialSigla:'HGO', dataRef:'2026-10-15' }), 'pedido');
+  // só solicitação próxima → solicitação
+  assert.equal(t('41450', cards, { filialSigla:'HGO', dataRef:'2025-03-01' }), 'solicitacao');
+  // outra filial não conta; sem card próximo → pedido
+  assert.equal(t('41450', [cards[0]], { filialSigla:'HBA', dataRef:'2025-03-01' }), 'pedido');
+  assert.equal(t('41450', [cards[0]], { filialSigla:'HGO', dataRef:'2026-10-15' }), 'pedido');
+  assert.equal(t('abc', cards, {}), null);
+});
+
+test('acharCardVinculoHistorico: pedido acha pelo numeroPedido exato (inclusive "pedido-…"); nunca por "contém"', () => {
+  const G = ['aberto','em_cotacao','pedido_aberto','pedido_aprovado_aberto'];
+  const dados = [
+    { idSolicitacaoCompra:'500', numeroSolicitacao:'43317', numeroCotacao:'143317', numeroPedido:'433170', filialSigla:'HGO', grupo:'pedido_aprovado_aberto' },
+    { idSolicitacaoCompra:'pedido-77', numeroPedido:'43317', filialSigla:'HGO', grupo:'pedido_aberto' },
+    { idSolicitacaoCompra:'pedido-78', numeroPedido:'43317', filialSigla:'HBA', grupo:'pedido_aprovado_aberto' },
+  ];
+  const alvo = { idSolicitacaoCompra:'', numeroSolicitacao:'43317', filialSigla:'HGO', tipo:'pedido' };
+  assert.equal(F.acharCardVinculoHistorico(dados, alvo, 'aberto', G).idSolicitacaoCompra, 'pedido-77');
+  assert.equal(F.acharCardVinculoHistorico(dados.slice(0, 1), alvo, 'aberto', G), null);
+  // pedido também acha card de solicitação com numeroPedido igual; prefere a etapa atual, senão a mais adiantada
+  const dois = [{ idSolicitacaoCompra:'600-p1', numeroPedido:'41450', filialSigla:'HGO', grupo:'pedido_aprovado_aberto' },
+    { idSolicitacaoCompra:'pedido-9', numeroPedido:'41450', filialSigla:'HGO', grupo:'pedido_aberto' }];
+  const a2 = { numeroSolicitacao:'41450', filialSigla:'HGO', tipo:'pedido' };
+  assert.equal(F.acharCardVinculoHistorico(dois, a2, 'pedido_aberto', G).idSolicitacaoCompra, 'pedido-9');
+  assert.equal(F.acharCardVinculoHistorico(dois, a2, 'aberto', G).idSolicitacaoCompra, '600-p1');
+  // solicitação continua pela numeroSolicitacao exata (sem pedido-…, sem "contém")
+  const sol = { numeroSolicitacao:'43317', filialSigla:'HGO', tipo:'solicitacao' };
+  assert.equal(F.acharCardVinculoHistorico(dados, sol, 'aberto', G).idSolicitacaoCompra, '500');
+  assert.equal(F.acharCardVinculoHistorico(dados, { numeroSolicitacao:'4331', filialSigla:'HGO', tipo:'solicitacao' }, 'aberto', G), null);
+});
+
+test('rótulo do vinculado: Solicitação/Pedido GSB quando souber, senão "GSB nº"', () => {
+  const ok = (tipoNumeroGsb) => ({ tipo:'ok', resumo:{ tipoNumeroGsb } });
+  const rot = (s, ctx) => F.htmlBlocoVinculoGsb(s, F.estadoVinculoGsb(s, { admin:false, tipoNumero: F.tipoNumeroVinculo(s, ctx) }));
+  assert.match(rot(lancada({ numero_solicitacao_gsb:'43317' }), { historico: ok('pedido') }), /✅ Pedido GSB nº 43317/);
+  assert.match(rot(lancada({ numero_solicitacao_gsb:'41450' }), { historico: ok('solicitacao') }), /✅ Solicitação GSB nº 41450/);
+  assert.match(rot(lancada({ numero_solicitacao_gsb:'49608' }), {}), /✅ Solicitação GSB nº 49608/);
+  assert.match(rot(lancada({ numero_solicitacao_gsb:'43317' }), {}), /✅ GSB nº 43317/);
+  assert.match(rot(lancada({ numero_solicitacao_gsb:'43317', data_solicitacao:'2026-10-15' }),
+    { cardsHistorico:[{ idSolicitacaoCompra:'pedido-1', numeroPedido:'43317', dataPedido:'2026-10-20', filialSigla:'HGO' }], filialSigla:'HGO' }),
+    /✅ Pedido GSB nº 43317/);
 });

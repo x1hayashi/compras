@@ -3075,9 +3075,11 @@ function gerarPdfSolicitacao(id){
 }
 
 async function marcarLancada(id){
-  const numero = prompt('Número da solicitação no GSB (opcional):');
+  // sem nº GSB válido (cancelar, vazio, sem dígitos ou 2+ números) não marca: o card fica como estava
+  const numero = extrairNumeroGsb(prompt('Número da solicitação ou do pedido no GSB:'));
+  if (!numero){ showToast('Informe o número da solicitação ou do pedido no GSB para marcar como lançada.', true); return; }
   try{
-    await api(`/solicitacoes/${id}`, { method:'PUT', body: JSON.stringify({ status:'lançada', id_comprador: currentUser.id, numero_solicitacao_gsb: normalizarNumeroSolicitacao(numero) || null }) });
+    await api(`/solicitacoes/${id}`, { method:'PUT', body: JSON.stringify({ status:'lançada', id_comprador: currentUser.id, numero_solicitacao_gsb: numero }) });
     showToast('Marcada como lançada');
     await carregarSolicitacoes();
   }catch(e){ showToast(e.message, true); }
@@ -3153,11 +3155,25 @@ function estadoVinculoGsb(s, ctx){
   const admin = !!(ctx && ctx.admin);
   if (temVinculoGsb(s)) return { tipo:'vinculado', numero: String(s.numero_solicitacao_gsb || s.id_solicitacao_compra_gsb).trim(),
     idGsb: s.id_solicitacao_compra_gsb != null ? String(s.id_solicitacao_compra_gsb) : '', podeDesfazer: admin,
-    estreita: !!(ctx && ctx.estreita), historico: (ctx && ctx.historico) || null };
+    estreita: !!(ctx && ctx.estreita), historico: (ctx && ctx.historico) || null, tipoNumero: (ctx && ctx.tipoNumero) || null };
   if (s.status !== 'lançada') return { tipo:'nenhum' };
   const lista = Array.isArray(ctx && ctx.candidatas) ? ctx.candidatas.slice(0, 3) : [];
   if (!admin || !lista.length) return { tipo:'nenhum' };
   return { tipo:'candidatas', candidatas: lista, podeDescartar: !(ctx && ctx.descarteDisponivel === false) };
+}
+// Tipo do nº vinculado: o do resumo do proxy (tipoNumeroGsb); senão com id GSB → solicitação; senão, nº ≥ 43500
+// ou cards do Histórico já carregados (ctx.cardsHistorico) → identificarTipoNumeroGsb. Não sabe → null.
+function tipoNumeroVinculo(s, ctx){
+  const h = ctx && ctx.historico;
+  const t = h && h.resumo && h.resumo.tipoNumeroGsb;
+  if (t === 'solicitacao' || t === 'pedido') return t;
+  if (String(s.id_solicitacao_compra_gsb == null ? '' : s.id_solicitacao_compra_gsb).trim()) return 'solicitacao';
+  const n = extrairNumeroGsb(s.numero_solicitacao_gsb);
+  if (!n) return null;
+  if (Number(n) >= 43500) return 'solicitacao';
+  const cards = ctx && ctx.cardsHistorico;
+  if (!Array.isArray(cards) || !cards.length) return null;
+  return identificarTipoNumeroGsb(n, cards, { filialSigla: ctx.filialSigla, dataRef: s.data_solicitacao || s.criado_em });
 }
 // "2026-11-10…" ou "10/11/2026" → "2026-11-10" ('' se inválida)
 function isoDataGsb(d){
@@ -3189,12 +3205,72 @@ function normalizarNumeroSolicitacao(v){
   if (!/^\d+$/.test(s)) return s;
   return s.replace(/^0+/, '') || '0';
 }
+// Nº GSB digitado (espelho do proxy lib/vinculoGsb.js): exatamente UM grupo de dígitos → esse grupo sem zeros
+// à esquerda ("049489" → "49489", "PEDIDO 43317" → "43317"); vazio, sem dígitos ou 2+ grupos → "".
+function extrairNumeroGsb(valor){
+  const grupos = String(valor == null ? '' : valor).trim().match(/\d+/g);
+  if (!grupos || grupos.length !== 1) return '';
+  return grupos[0].replace(/^0+/, '') || '0';
+}
+// Dia (nº de dias desde 1970) de uma data; timestamp com fuso → dia civil em São Paulo. Inválida → null.
+function diaGsb(v){
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return null;
+  if (/\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/i.test(s)){
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) return diaGsb(new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit' }).format(dt));
+  }
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000;
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1]) / 86400000;
+  const dt = new Date(s);
+  return isNaN(dt.getTime()) ? null : Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()) / 86400000;
+}
+// O nº é de solicitação ou de pedido do GSB? (espelho de identificarTipoNumeroGsb do proxy) → 'solicitacao' | 'pedido' | null.
+// ≥ 43500 → solicitação. Abaixo: cards da mesma filial com numeroSolicitacao/numeroPedido iguais e data em
+// dataRef−60…dataRef+180 dias (sem dataRef: basta existir); os dois → o mais próximo (empate → pedido). Nenhum → pedido.
+function identificarTipoNumeroGsb(numero, cards, opcoes){
+  const { filialSigla, dataRef } = opcoes || {};
+  const n = extrairNumeroGsb(numero);
+  if (!n) return null;
+  if (Number(n) >= 43500) return 'solicitacao';
+  const filial = String(filialSigla == null ? '' : filialSigla).trim().toUpperCase();
+  const ref = diaGsb(dataRef);
+  const melhor = { solicitacao: Infinity, pedido: Infinity };
+  const considerar = (tipo, data) => {
+    if (ref == null){ melhor[tipo] = 0; return; }
+    const d = diaGsb(data);
+    if (d == null) return;
+    const dias = d - ref;
+    if (dias < -60 || dias > 180) return;
+    melhor[tipo] = Math.min(melhor[tipo], Math.abs(dias));
+  };
+  (Array.isArray(cards) ? cards : []).forEach(c => {
+    if (!c) return;
+    const fc = String(c.filialSigla == null ? '' : c.filialSigla).trim().toUpperCase();
+    if (filial && fc && fc !== filial) return;
+    const id = String(c.idSolicitacaoCompra == null ? '' : c.idSolicitacaoCompra).trim();
+    const deSolicitacao = !c.avulso && id && !/^(pedido|cotacao)-/i.test(id);
+    if (deSolicitacao && normalizarNumeroSolicitacao(c.numeroSolicitacao) === n) considerar('solicitacao', c.dataSolicitacao);
+    if (normalizarNumeroSolicitacao(c.numeroPedido) === n) considerar('pedido', c.dataPedido);
+  });
+  if (melhor.solicitacao === Infinity) return 'pedido';
+  if (melhor.pedido === Infinity) return 'solicitacao';
+  return melhor.solicitacao < melhor.pedido ? 'solicitacao' : 'pedido';
+}
 // Card do Histórico da solicitação GSB (id base; sem id, nº + filial). Prefere a etapa atual, senão a mais adiantada.
+// alvo.tipo === 'pedido' (sem id): card da mesma filial com numeroPedido exatamente igual, inclusive "pedido-…".
 function acharCardVinculoHistorico(dados, alvo, grupoAtual, grupos){
   const id = idBaseGsb(alvo && alvo.idSolicitacaoCompra);
   const num = normalizarNumeroSolicitacao(alvo && alvo.numeroSolicitacao);
+  const pedido = !id && alvo && alvo.tipo === 'pedido';
   const achados = (dados || []).filter(s => {
-    if (!s || /^(pedido|cotacao)-/.test(String(s.idSolicitacaoCompra))) return false;
+    if (!s) return false;
+    if (pedido) return !!num && normalizarNumeroSolicitacao(s.numeroPedido) === num
+      && (!s.filialSigla || !alvo.filialSigla || s.filialSigla === alvo.filialSigla);
+    if (/^(pedido|cotacao)-/.test(String(s.idSolicitacaoCompra))) return false;
     if (id) return idBaseGsb(s.idSolicitacaoCompra) === id;
     return !!num && normalizarNumeroSolicitacao(s.numeroSolicitacao) === num
       && (!s.filialSigla || !alvo.filialSigla || s.filialSigla === alvo.filialSigla);
@@ -3215,7 +3291,8 @@ function htmlBlocoVinculoGsb(s, est){
     // celular: sem "Ver no Histórico" (não há aba); o histórico vai no próprio card
     const acoes = (est.estreita ? '' : htmlBotaoVerVinculo(idApp, est.idGsb, est.numero, '')) + (est.podeDesfazer
       ? `<button type="button" class="btn-danger btn-sm vinc-btn" data-app="${esc(idApp)}" onclick="desfazerVinculoGsb(this)">Desfazer vínculo</button>` : '');
-    return `<div class="vinc-gsb vinc-gsb-ok"><div class="vinc-gsb-titulo">✅ GSB nº ${esc(est.numero)}</div>
+    const rotulo = est.tipoNumero === 'pedido' ? 'Pedido GSB' : est.tipoNumero === 'solicitacao' ? 'Solicitação GSB' : 'GSB';
+    return `<div class="vinc-gsb vinc-gsb-ok"><div class="vinc-gsb-titulo">✅ ${rotulo} nº ${esc(est.numero)}</div>
       ${htmlResumoHistoricoGsb(idApp, est.historico)}${acoes ? `<div class="vinc-gsb-acoes">${acoes}</div>` : ''}</div>`;
   }
   const cands = est.candidatas.map(c => {
@@ -3236,9 +3313,10 @@ function htmlBlocoVinculoGsb(s, est){
 function htmlVinculoGsbDoCard(s){
   const c = candidatasVinculo;
   const porApp = c.porApp && c.filial === currentFilialSigla ? c.porApp : {};
+  const historico = temVinculoGsb(s) ? estadoHistoricoCard(String(s.id), historicoVinculos) : null;
   return htmlBlocoVinculoGsb(s, estadoVinculoGsb(s, { admin: !!(currentUser && currentUser.admin),
-    candidatas: porApp[String(s.id)] || [], descarteDisponivel: c.descarteDisponivel,
-    estreita: ehTelaEstreita(), historico: temVinculoGsb(s) ? estadoHistoricoCard(String(s.id), historicoVinculos) : null }));
+    candidatas: porApp[String(s.id)] || [], descarteDisponivel: c.descarteDisponivel, estreita: ehTelaEstreita(), historico,
+    tipoNumero: temVinculoGsb(s) ? tipoNumeroVinculo(s, { historico, cardsHistorico: historicoDados, filialSigla: currentFilialSigla }) : null }));
 }
 // ── HISTÓRICO GSB NO CARD VINCULADO (desktop e celular) ──
 // Depois que os cards aparecem: busca (/gsb/historico-vinculos) só dos ids vinculados exibidos, em lotes de até 100.
@@ -3472,7 +3550,8 @@ function desfazerVinculoGsb(btn){
 async function verVinculoNoHistorico(btn){
   if (ehTelaEstreita()) return; // celular: sem aba Histórico (o resumo está no card)
   const d = btn.dataset;
-  const alvo = { idSolicitacaoCompra: d.gsb || '', numeroSolicitacao: d.num || '', filialSigla: currentFilialSigla };
+  // sem id: nº extraído (sem zeros à esquerda) e tipo (solicitação ou pedido) identificado após carregar o Histórico
+  const alvo = { idSolicitacaoCompra: d.gsb || '', numeroSolicitacao: d.gsb ? (d.num || '') : extrairNumeroGsb(d.num), filialSigla: currentFilialSigla };
   const ini = document.getElementById('histDataInicio'), fim = document.getElementById('histDataFim');
   const voltar = { aba: currentTab, idApp: String(d.app || ''), scrollY: window.scrollY, filtros: capturarFiltrosHistorico(),
     periodo: { inicio: ini.value, fim: fim.value } };
@@ -3485,6 +3564,11 @@ async function verVinculoNoHistorico(btn){
   definirFiltrosHistorico({ numero: normalizarNumeroSolicitacao(String(alvo.numeroSolicitacao).replace(/\D/g, '')) });
   await setTab('historico');
   const dados = historicoExibicao();
+  if (!alvo.idSolicitacaoCompra){
+    const app = (solicitacoes || []).find(s => String(s.id) === String(d.app));
+    alvo.tipo = identificarTipoNumeroGsb(alvo.numeroSolicitacao, historicoDados,
+      { filialSigla: currentFilialSigla, dataRef: app && (app.data_solicitacao || app.criado_em) });
+  }
   const card = acharCardVinculoHistorico(dados, alvo, currentGrupoHistorico, GRUPOS_HISTORICO);
   const plano = card && planoNavegacaoDup(dados, card.idSolicitacaoCompra, filtrosHistoricoAtuais(), currentGrupoHistorico, GRUPOS_HISTORICO);
   if (!plano || !plano.ok){ showToast('Não achei essa solicitação no Histórico do período', true); return; }
@@ -3495,7 +3579,7 @@ async function verVinculoNoHistorico(btn){
   }
   if (plano.trocarEtapa) setGrupoHistorico(plano.grupo); else renderHistorico();
   dupVoltar = voltar;
-  mostrarBarraVoltar(`Mostrando ${tituloPorGrupo(plano.alvo)} (GSB nº ${alvo.numeroSolicitacao}).`);
+  mostrarBarraVoltar(`Mostrando ${tituloPorGrupo(plano.alvo)} (${alvo.tipo === 'pedido' ? 'pedido ' : ''}GSB nº ${alvo.numeroSolicitacao}).`);
   requestAnimationFrame(() => {
     if (!rolarAteCard(plano.alvo.idSolicitacaoCompra)) showToast('Não achei essa solicitação no Histórico do período', true);
   });
