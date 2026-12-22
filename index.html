@@ -331,6 +331,62 @@
   .bg-chip{position:fixed; left:12px; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); z-index:90; display:flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; background:#1a1d23; color:#fff; font-size:13px; opacity:.88; box-shadow:0 2px 8px rgba(0,0,0,.2); pointer-events:none; max-width:calc(100vw - 100px);}
   .bg-chip-icone{display:inline-block; animation:girar 1.2s linear infinite;}
   @media (min-width:860px){ .bg-chip{left:20px; bottom:24px;} }
+  /* ── acabamento visual (só exibição: mesmos tokens, breakpoints 859/860px, ids e classes do JS intactos) ── */
+  :root{
+    --esp-1:4px; --esp-2:8px; --esp-3:12px; --esp-4:16px; --esp-5:24px; --raio-sm:8px; --raio:12px; --raio-pill:999px;
+    --verde-txt:#166534; --verde-bg:#dcfce7; --ambar-txt:#92400e; --ambar-bg:#fef3c7; --verm-txt:#991b1b; --verm-bg:#fee2e2;
+    --accent-bg:#eff6ff; --accent-borda:#bfdbfe; --borda-campo:#d1d5db; --zebra:#fafbfc; --hover:#f1f5f9;
+  }
+  body{line-height:1.45;}
+  /* escala tipográfica: página 19–22 / seção 18 / corpo 15–16 / rótulo 13 / detalhe 12 */
+  header h1{font-size:19px; line-height:1.2; letter-spacing:-.01em;}
+  .filial-title{line-height:1.2; letter-spacing:-.015em;}
+  .sheet-header h2{line-height:1.25; letter-spacing:-.01em;}
+  label{color:var(--muted-strong);}
+  .card{box-shadow:0 1px 2px rgba(16,24,40,.05);}
+  .top-row{gap:var(--esp-2);}
+  .item-row{gap:var(--esp-3);}
+  table, .item-row, .step-badge, .hist-card-qtd, .dup-grupo-qtd, .bg-chip, .num{font-variant-numeric:tabular-nums;}
+  .num{text-align:right; white-space:nowrap;}
+  /* selos de status: pílula com fundo claro e texto escuro (contraste AA); a cor nunca é a única pista (o texto diz) */
+  .badge{display:inline-flex; align-items:center; gap:4px; min-height:22px; padding:2px 10px; border-radius:var(--raio-pill); line-height:1.3; vertical-align:middle; white-space:nowrap;}
+  .badge.pendente{background:var(--ambar-bg); color:var(--ambar-txt); box-shadow:inset 0 0 0 1px #fcd34d;}
+  .badge.lancada, .badge.aprovado{background:var(--verde-bg); color:var(--verde-txt); box-shadow:inset 0 0 0 1px #86efac;}
+  .badge.cancelada, .badge.bloqueado{background:var(--verm-bg); color:var(--verm-txt); box-shadow:inset 0 0 0 1px #fca5a5;}
+  .filial-badge, .subtab, .hist-gsb-passo{border-radius:var(--raio-pill);}
+  /* linha do tempo GSB: futuras tracejadas (sem opacidade, que derrubava o contraste) */
+  .hist-gsb-passo{opacity:1; color:var(--muted); border-style:dashed;}
+  .hist-gsb-passo.feito, .hist-gsb-passo.atual{border-style:solid;}
+  .vinc-gsb{background:var(--card);}
+  .vinc-gsb-titulo{font-weight:700;}
+  /* botões e campos: mesmo raio, hover, foco e desabilitado */
+  button, a.link-estoque, .filial-btn, .tab, .subtab, .filial-badge{transition:background-color .15s, border-color .15s, color .15s, box-shadow .15s;}
+  .btn-ghost:hover, a.link-estoque.btn-ghost:hover{background:var(--accent-bg);}
+  .btn-danger:hover{background:var(--verm-bg);}
+  .btn-primary:disabled:hover{background:var(--accent);}
+  .btn-ghost:disabled:hover, .btn-danger:disabled:hover{background:transparent;}
+  button:disabled{opacity:.55;}
+  .tab:hover:not(.active), .subtab:hover:not(.active){border-color:var(--accent); color:var(--text);}
+  .filial-badge:hover{background:#dbeafe;}
+  .fab:hover{background:var(--accent-dark);}
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select{min-height:44px;}
+  input, select, textarea{border-color:var(--borda-campo);}
+  input:hover:not(:disabled):not([readonly]), select:hover:not(:disabled), textarea:hover:not(:disabled){border-color:#9ca3af;}
+  input:focus-visible, select:focus-visible, textarea:focus-visible{border-color:var(--focus);}
+  input:disabled, select:disabled, textarea:disabled{background:var(--bg); color:var(--muted-strong); cursor:not-allowed;}
+  ::placeholder{color:var(--muted); opacity:1;}
+  select{cursor:pointer;}
+  /* estados de lista: mesmo ritmo e cor */
+  .lista-carregando > p, .lista-erro > p, .carregando-inline{color:var(--muted-strong);}
+  /* tabelas (pagamentos, detalhe, matriz): no desktop cabeçalho fixo, zebra e hover; no celular seguem como cartões */
+  @media (min-width:860px){
+    .tb-wrap thead th{position:sticky; top:0; z-index:2; background:var(--card); box-shadow:inset 0 -1px 0 var(--border);}
+    .sheet thead th, .tb-wrap thead th{color:var(--muted-strong); font-weight:600;}
+    .sheet tbody tr:nth-child(even), .tb-wrap tbody tr:nth-child(even){background:var(--zebra);}
+    .sheet tbody tr:hover, .tb-wrap tbody tr:hover{background:var(--hover);}
+    .sheet td, .tb-wrap td{vertical-align:top;}
+    .tb-wrap td[data-label="Valor aberto"], .tb-wrap thead th:nth-child(6){text-align:right;}
+  }
   @media (prefers-reduced-motion: reduce){ .spinner, .bg-chip-icone, .esqueleto{animation:none !important;} }
 </style>
 </head>
@@ -2863,8 +2919,8 @@ function exibirDetalheCard(s, modoForcado){
     <tr>
       <td class="tb-prod" data-label="Produto">${it.produto}${listaPropostas}</td>
       <td data-label="Qtd.">${it.quantidade}${it.unidade ? ' ' + it.unidade : ''}</td>
-      ${temPrecoCotacao ? `<td data-label="Preço cotação">${formatarMoeda(it.cotacaoValorUnitario)}</td><td data-label="Total cotação">${formatarMoeda(it.cotacaoValorTotal)}</td>` : ''}
-      ${temPrecoPedido ? `<td data-label="Preço pedido">${formatarMoeda(it.valorUnitario)}</td><td data-label="Total pedido">${formatarMoeda(it.valorTotal)}</td>` : ''}
+      ${temPrecoCotacao ? `<td class="num" data-label="Preço cotação">${formatarMoeda(it.cotacaoValorUnitario)}</td><td class="num" data-label="Total cotação">${formatarMoeda(it.cotacaoValorTotal)}</td>` : ''}
+      ${temPrecoPedido ? `<td class="num" data-label="Preço pedido">${formatarMoeda(it.valorUnitario)}</td><td class="num" data-label="Total pedido">${formatarMoeda(it.valorTotal)}</td>` : ''}
       ${celulaEntrega}
       ${temDestino ? `<td data-label="Destino">${it.destino || '—'}</td>` : ''}
     </tr>`;
@@ -2875,8 +2931,8 @@ function exibirDetalheCard(s, modoForcado){
         <tr style="text-align:left; color:var(--muted); font-size:12px;">
           <th style="padding:6px 4px;">Produto</th>
           <th style="padding:6px 4px;">Qtd.</th>
-          ${temPrecoCotacao ? `<th style="padding:6px 4px;">Preço Cotação</th><th style="padding:6px 4px;">Total Cotação</th>` : ''}
-          ${temPrecoPedido ? `<th style="padding:6px 4px;">Preço Pedido</th><th style="padding:6px 4px;">Total Pedido</th>` : ''}
+          ${temPrecoCotacao ? `<th class="num" style="padding:6px 4px;">Preço Cotação</th><th class="num" style="padding:6px 4px;">Total Cotação</th>` : ''}
+          ${temPrecoPedido ? `<th class="num" style="padding:6px 4px;">Preço Pedido</th><th class="num" style="padding:6px 4px;">Total Pedido</th>` : ''}
           ${temEntrega ? `<th style="padding:6px 4px;">Entregue</th>` : ''}
           ${temDestino ? `<th style="padding:6px 4px;">Destino</th>` : ''}
         </tr>

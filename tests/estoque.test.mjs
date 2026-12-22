@@ -31,7 +31,9 @@ const nomes = ['esc','num','normalizar','textoBusca','parseIsoLocal','diasDesde'
   'somarGrupo','agruparLinhas','marcarGrupoEquiv','filtrarItensComGrupos','linhaParaEstado','aplicarFiltrosComGrupos',
   'agruparDeHash','hashComGrupos','validarNomeGrupo','validarSelecaoGrupo','estadoRecursoGrupos','mensagemErroGrupos',
   'produtosDoEstoque','buscarProdutosParaGrupo','iconeGrupo','htmlSeloGrupo','textoUnidadesDiferentes','htmlSubGrupo',
-  'celulaGrupo','htmlNomeGrupo','normalizarUnidade','familiaUnidade','unidadesCompativeis','rotuloUnidadeGrupo'];
+  'celulaGrupo','htmlNomeGrupo','normalizarUnidade','familiaUnidade','unidadesCompativeis','rotuloUnidadeGrupo',
+  // selo 1:1 (kg + L)
+  'somaUmPraUm','htmlSelo11','textoNota11'];
 function extrairConst(nome){
   const ini = html.indexOf(`const ${nome} =`);
   assert.ok(ini >= 0, `const ${nome} não encontrada`);
@@ -898,6 +900,60 @@ test('grupos: só massa → "kg"; só volume com a mesma grafia preserva; grafia
   const so = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, F.indexarGrupos(GRUPOS_U, GU), true)
     .find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 13);
   assert.equal(so.unidade, 'LT'); assert.equal(so.saldo, 10);
+});
+
+test('1:1: somaUmPraUm só quando o grupo soma kg com L', () => {
+  assert.equal(F.somaUmPraUm(['KG', 'LT']), true);
+  assert.equal(F.somaUmPraUm(['Kg', ' LT ', 'litro']), true);
+  assert.equal(F.somaUmPraUm(['KG', 'QUILO']), false);           // só massa
+  assert.equal(F.somaUmPraUm(['LT', 'LTS']), false);             // só volume
+  assert.equal(F.somaUmPraUm(['KG', 'UN']), false);              // incompatível
+  assert.equal(F.somaUmPraUm(['LT', 'ML']), false);
+  assert.equal(F.somaUmPraUm(['KG', 'TN']), false);
+  assert.equal(F.somaUmPraUm(['KG', '']), false);                // sem unidade
+  assert.equal(F.somaUmPraUm(['KG', null]), false);
+  assert.equal(F.somaUmPraUm([]), false);
+  assert.equal(F.somaUmPraUm(undefined), false);
+});
+
+test('1:1: rótulo visível "soma 1:1" no saldo do grupo KG + LT (tabela e card usam celulaGrupo)', () => {
+  const ls = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, F.indexarGrupos(GRUPOS_U, GU), true);
+  const g = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === 11);
+  const cel = F.celulaGrupo(g, 'saldo');
+  assert.match(cel, /90 <span class="muted">kg\/L<\/span> <span class="selo-11"[^>]*>soma 1:1/);
+  assert.match(cel, /1 L = 1 kg/);                               // explicação (title + leitor de tela)
+  assert.match(F.htmlSelo11(g), /class="selo-11"/);
+  // desktop: a linha do grupo usa celulaGrupo(l, c.campo); celular: o card usa celulaGrupo(l, 'saldo')
+  assert.match(html, /c\.campo === 'produto' \? htmlNomeGrupo\(l, ab, String\(i\)\) : celulaGrupo\(l, c\.campo\)/);
+  assert.match(html, /<span class="k">Saldo somado<\/span><span class="v">\$\{celulaGrupo\(l, 'saldo'\)\}/);
+  // membros (expandido) mantêm a unidade original
+  const kg = g.membros.find((m) => m.idProduto === 501), lt = g.membros.find((m) => m.idProduto === 502);
+  assert.match(F.celula(kg, 'saldo'), /<span class="muted">Kg<\/span>/);
+  assert.match(F.celula(lt, 'saldo'), /<span class="muted"> LT <\/span>|<span class="muted">LT<\/span>/);
+  assert.doesNotMatch(F.celula(kg, 'saldo'), /1:1/);
+});
+
+test('1:1: sem selo em grupos de unidade única ou incompatíveis; nunca NaN', () => {
+  const idx = F.indexarGrupos([...GRUPOS_U.slice(0, 2), { id: 13, nome: 'Óleo', produtos: [701, 702, 703] }, GRUPOS_U[4]], GU);
+  const ls = F.aplicarFiltrosComGrupos(GU, fg(), 'filial', REF, idx, true);
+  for (const id of [12, 13, 15]){
+    const g = ls.find((l) => l.tipo === 'grupo' && l.grupoEquiv.id === id);
+    assert.ok(g, 'grupo ' + id);
+    assert.equal(F.htmlSelo11(g), '');
+    assert.doesNotMatch(F.celulaGrupo(g, 'saldo'), /1:1/);
+    for (const c of ['saldo', 'custoMedio', 'consumoMedio', 'coberturaDias']) assert.doesNotMatch(F.celulaGrupo(g, c), /NaN|undefined/);
+  }
+  assert.match(F.celulaGrupo(ls.find((l) => l.grupoEquiv && l.grupoEquiv.id === 15 && l.tipo === 'grupo'), 'saldo'), /unidades diferentes \(KG, UN\)/);
+  assert.equal(F.htmlSelo11(null), '');
+  assert.equal(F.htmlSelo11(it({ unidade: 'KG' })), '');           // produto solto nunca leva selo
+});
+
+test('1:1: modal de grupos, legenda e "O que está fora?" explicam a soma', () => {
+  assert.match(F.textoNota11(['KG', 'LT']), /mistura massa e volume \(KG, LT\).*1 L = 1 kg.*kg\/L/);
+  assert.match(html, /else if \(somaUmPraUm\(linhas\.map\(p => p\.unidade\)\)\) h \+= `<p class="g-nota-11"/);
+  assert.match(html, /somaUmPraUm\(presentes\.map\(p => p\.unidade\)\)\) h \+= `<p class="g-nota-11"/);
+  assert.match(html, /class="legenda-11"><span class="selo-11">soma 1:1<\/span>[^<]*1 L = 1 kg/);
+  assert.match(html, /id="legendaUmPraUm"><strong>Grupos equivalentes com kg e L somam 1:1<\/strong> \(1 L = 1 kg\)/);
 });
 
 test('grupos: KG + UN continua com aviso, sem soma e sem crítico', () => {

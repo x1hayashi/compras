@@ -437,6 +437,72 @@
     .kpi-valor{font-size:16px;}
     .kpi-principal .kpi-valor{font-size:22px;}
   }
+  /* ── acabamento visual: escala de espaço/tipo, formas de selo e estados de controle (mesmos tokens e breakpoints) ── */
+  :root{ --esp-1:4px; --esp-2:8px; --esp-3:12px; --esp-4:16px; --esp-5:24px; --raio-pill:999px; --borda-campo:#d1d5db; }
+  h2, h3{letter-spacing:-.01em;}
+  .grafico h2, .tabela-card h2{font-size:17px; line-height:1.25;}
+  .tabela-titulo{gap:var(--esp-1) var(--esp-3);}
+  /* selos e etiquetas: mesma forma (pílula), mesma altura de linha */
+  .cob, .aviso-desat, .selo-n, .selo-grupo, .aviso-unid, .lacuna, .badge-filtros{border-radius:var(--raio-pill); line-height:1.35;}
+  .cob-tag{border-radius:var(--raio-pill); padding:1px 7px;}
+  .selo-11{display:inline-flex; align-items:center; padding:1px 8px; border-radius:var(--raio-pill); background:var(--card); color:var(--accent-dark); border:1px solid var(--accent-borda); font-size:12px; font-weight:600; line-height:1.35; white-space:nowrap; vertical-align:1px; font-variant-numeric:tabular-nums;}
+  #corpo tr.grupo-linha .selo-11, .grupo-card .selo-11{background:var(--accent-bg);}
+  .legenda-11{display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; flex-basis:100%;}
+  .g-nota-11{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 8px; margin:12px 0 0; padding:10px 12px; border-radius:var(--raio-sm); background:var(--accent-bg); color:var(--accent-dark); font-size:14px; border:1px solid var(--accent-borda);}
+  /* controles: altura 44px, raio único, hover/foco/desabilitado consistentes */
+  button, .chip, .aba-local, a.btn-primary{transition:background-color .15s, border-color .15s, color .15s, box-shadow .15s;}
+  .btn-primary:disabled:hover, .btn-primary[disabled]:hover{background:var(--accent);}
+  .btn-ghost:disabled:hover{background:var(--card); border-color:var(--accent-borda);}
+  input:disabled, select:disabled{background:var(--bg); color:var(--muted-strong); cursor:not-allowed;}
+  input::placeholder{color:var(--muted);}
+  select{cursor:pointer;}
+  /* tabela: cabeçalho fixo mais nítido e números com algarismos tabulares */
+  th{background:#f3f5f8; color:var(--cinza-txt);}
+  td.num, th.num, .contador, .sel-cont, .selo-n{font-variant-numeric:tabular-nums;}
+  td.num .muted{font-size:12px;}
+  /* estados (carregando / vazio / erro) com o mesmo ritmo */
+  .estado{padding:var(--esp-5) var(--esp-4) 32px;}
+  .estado h3{font-size:17px; margin-bottom:var(--esp-1);}
+  .tela-erro h2{font-size:19px;}
+  .aviso-erro{line-height:1.4;}
+  /* bloco de impressão: nunca aparece na tela */
+  .impressao-conferencia{display:none;}
+  @media (max-width: 380px){
+    .so-medio{display:none;}
+  }
+
+  /* ── impressão: só a lista para conferência (A4, preto, thead repetido, sem linha partida) ── */
+  @media print{
+    @page{size:A4; margin:12mm 12mm 14mm;}
+    html, body{overflow:visible !important; height:auto !important; background:#fff !important; color:#000 !important;}
+    body > :not(#impressaoConferencia){display:none !important;}
+    .pular, header.app, main, #painel, .topo, details.info, .filtros, .chips, .kpis, .grafico, .tabela-barra, .grupos-barra,
+    .barra-selecao, .aviso-grupos, .tabela-wrap, .cards-lista, .mais-wrap, .legenda, .aviso-erro, .modal-fundo, .modal,
+    .tooltip, #carregando, #telaLogin, #telaErro, #modalFundo, #gFundo, .modal-fundo [role="dialog"]{display:none !important;}
+    .impressao-conferencia{display:block !important; font-family:'IBM Plex Sans', Arial, sans-serif; font-size:10.5pt; line-height:1.35; color:#000;}
+    .impressao-conferencia *{color:#000 !important; background:transparent !important; box-shadow:none !important; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+    .imp-cab h1{font-size:15pt; line-height:1.2; margin:0 0 3mm; font-weight:700;}
+    .imp-meta{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:1mm 8mm; margin:0 0 5mm; font-size:9.5pt;}
+    .imp-meta div{display:flex; gap:2mm; min-width:0;}
+    .imp-meta dt{font-weight:600; flex:0 0 auto;}
+    .imp-meta dt::after{content:":";}
+    .imp-meta dd{margin:0; overflow-wrap:anywhere;}
+    .imp-tabela{width:100%; border-collapse:collapse; table-layout:fixed;}
+    .imp-c-prod{width:58%;} .imp-c-qtd{width:24%;} .imp-c-preco{width:18%;}
+    .imp-tabela thead{display:table-header-group;}
+    .imp-tabela tr, .imp-tabela th, .imp-tabela td{break-inside:avoid; page-break-inside:avoid;}
+    .imp-tabela th{text-align:left; font-weight:700; font-size:9.5pt; padding:1.8mm 2mm; border-top:1pt solid #000; border-bottom:1pt solid #000;}
+    .imp-tabela td{padding:1.6mm 2mm; border-bottom:.5pt solid #000; vertical-align:top; overflow-wrap:anywhere;}
+    .imp-tabela .imp-num{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;}
+    .imp-grupo td{font-weight:700; border-top:1pt solid #000;}
+    .imp-membro td:first-child{padding-left:8mm;}
+    .imp-membro .imp-prod::before{content:"↳ ";}
+    .imp-det{display:block; font-size:8.5pt; font-weight:400;}
+    .imp-unid{font-weight:400;}
+    .imp-vazio{margin:8mm 0; font-size:11pt;}
+    .imp-rodape{display:grid; grid-template-columns:3fr 2fr; gap:10mm; margin-top:14mm; break-inside:avoid; page-break-inside:avoid;}
+    .imp-assin{border-top:.75pt solid #000; padding-top:1.5mm; font-size:9pt;}
+  }
   @media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important;} }
 </style>
 </head>
@@ -479,6 +545,7 @@
         Grupos de produto que não são de uso e por isso não entram neste painel:
         <ul id="listaExcluidos"></ul>
         <p style="margin:8px 0 0;" id="legendaConsumo"><strong>Consumo médio é da filial</strong> (soma de todos os locais de estoque da filial para o produto). Transferências entre estoques não contam como consumo. Conta só a utilização, nos últimos 365 dias. Cobertura = saldo da filial ÷ consumo diário da filial.</p>
+        <p style="margin:8px 0 0;" id="legendaUmPraUm"><strong>Grupos equivalentes com kg e L somam 1:1</strong> (1 L = 1 kg): a linha do grupo mostra “kg/L” e o selo <span class="selo-11">soma 1:1</span>; cada produto do grupo mantém a sua unidade original. Outras unidades diferentes (ML, TN, UN, CX ou sem unidade) não são somadas: o grupo mostra “unidades diferentes”.</p>
       </div>
     </details>
 
@@ -570,6 +637,7 @@
             <button type="button" class="btn-ghost btn-sm dir-btn" id="dirMobile" aria-label="Inverter ordem">↓</button>
           </div>
           <button type="button" class="btn-ghost btn-sm nowrap" id="btnCsv" aria-label="Exportar CSV"><span aria-hidden="true">⬇ </span><span class="so-largo">Exportar </span>CSV</button>
+          <button type="button" class="btn-ghost btn-sm nowrap" id="btnImprimir" aria-label="Imprimir lista para conferência" title="Imprimir a lista atual (filtros e agrupamento da tela) para conferência"><span aria-hidden="true">🖨 </span><span class="so-medio">Imprimir</span></button>
         </div>
       </div>
       <div class="grupos-barra hidden" id="gruposBarra">
@@ -595,7 +663,7 @@
       </div>
       <div class="cards-lista" id="cardsLista"></div>
       <div class="mais-wrap"><button type="button" class="btn-ghost btn-sm hidden" id="btnMais">Mostrar mais</button></div>
-      <div class="legenda" aria-label="Legenda da cobertura">
+      <div class="legenda" aria-label="Legenda da lista">
         <strong>Cobertura:</strong>
         <span class="item"><span class="cob-tag">crítico</span><span class="cob cob-verm">&lt; 30 d</span></span>
         <span class="cob cob-ambar">30–90 d</span>
@@ -603,6 +671,7 @@
         <span class="cob cob-excesso">&gt; 365 d · excesso</span>
         <span class="cob-sem">sem consumo = nenhuma utilização no período</span>
         <span class="cob-sem">sem saldo = tem consumo e a filial está sem saldo (crítico)</span>
+        <span class="legenda-11"><span class="selo-11">soma 1:1</span> grupo equivalente que junta produtos em kg e em L: saldo e consumo somados na proporção 1 L = 1 kg (unidade “kg/L”)</span>
       </div>
     </section>
   </div>
@@ -622,6 +691,9 @@
     </div>
   </section>
 </main>
+
+<!-- lista para conferência: oculta na tela, só aparece na impressão (preenchida por preencherImpressao) -->
+<div id="impressaoConferencia" class="impressao-conferencia"></div>
 
 <!-- extrato -->
 <div class="modal-fundo hidden" id="modalFundo">
@@ -1171,6 +1243,67 @@ function gerarCsvGrupos(linhas, ver){
   }
   return '\uFEFF' + out.join('\r\n') + '\r\n';
 }
+
+// \u2500\u2500 impress\u00E3o para confer\u00EAncia \u2500\u2500
+// Uma entrada por linha da lista atual (toda, sem pagina\u00E7\u00E3o). Grupo equivalente \u2192 linha do grupo (unidade do
+// grupo; "kg/L \u00B7 soma 1:1" se somar kg com L; "\u2014" se as unidades forem incompat\u00EDveis) e TODOS os membros logo
+// abaixo, cada um com a unidade original. Pre\u00E7o = custo m\u00E9dio (R$). Nulo/ausente \u2192 "\u2014" (nunca NaN/undefined).
+function textoOuTraco(v){ const s = String(v == null ? '' : v).trim(); return s || '\u2014'; }
+function linhasImpressao(linhas, ver){
+  const onde = l => ver === 'produto' ? (num(l.nLocais) > 1 ? l.nLocais + ' locais' : '') : rotuloFilialLocal(l);
+  const det = (...p) => p.filter(Boolean).join(' \u00B7 ');
+  const out = [];
+  for (const l of linhas || []){
+    if (!l) continue;
+    if (l.tipo === 'grupo'){
+      const dif = !!l.unidadesDiferentes, um = !dif && somaUmPraUm(l.unidades);
+      const n = (l.membros || []).length;
+      out.push({ tipo: 'grupo', produto: textoOuTraco(l.produto),
+        detalhe: det('Grupo equivalente', n + (n === 1 ? ' produto' : ' produtos'), onde(l)),
+        quantidade: dif ? '\u2014' : fmtNum(l.saldo), unidade: dif ? '\u2014' : textoOuTraco(l.unidade) + (um ? ' \u00B7 soma 1:1' : ''),
+        preco: dif ? '\u2014' : fmtMoeda(l.custoMedio),
+        nota: dif ? textoUnidadesDiferentes(l) + ': n\u00E3o somado' : um ? '1 L = 1 kg' : '' });
+      for (const m of l.membros || []){
+        if (m) out.push({ tipo: 'membro', produto: textoOuTraco(m.produto), detalhe: det(m.idProduto != null && m.idProduto !== '' ? 'c\u00F3d. ' + m.idProduto : '', onde(m)),
+          quantidade: fmtNum(m.saldo), unidade: textoOuTraco(m.unidade), preco: fmtMoeda(m.custoMedio), nota: '' });
+      }
+    } else {
+      out.push({ tipo: 'produto', produto: textoOuTraco(l.produto), detalhe: det(l.idProduto != null && l.idProduto !== '' ? 'c\u00F3d. ' + l.idProduto : '', onde(l)),
+        quantidade: fmtNum(l.saldo), unidade: textoOuTraco(l.unidade), preco: fmtMoeda(l.custoMedio), nota: '' });
+    }
+  }
+  return out;
+}
+const ROTULO_VER = { filial: 'Produto por filial', produto: 'Produto (todas as filiais)', local: 'Produto + local' };
+function fmtAgora(d){
+  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
+}
+// HTML do bloco #impressaoConferencia: cabe\u00E7alho, tabela Produto / Quantidade / Pre\u00E7o e rodap\u00E9 de assinatura.
+function htmlImpressao(itens, meta){
+  const m = meta || {};
+  const nItens = (itens || []).filter(x => x && x.tipo !== 'membro').length;
+  let h = '<header class="imp-cab"><h1>Lista de estoque para confer\u00EAncia</h1><dl class="imp-meta">'
+    + `<div><dt>Filial</dt><dd>${esc(textoOuTraco(m.filial))}</dd></div>`
+    + `<div><dt>Ver por</dt><dd>${esc(textoOuTraco(m.ver))}</dd></div>`
+    + `<div><dt>Filtros</dt><dd>${esc(textoOuTraco(m.filtros))}</dd></div>`
+    + `<div><dt>Gerado em</dt><dd>${esc(textoOuTraco(m.geradoEm))}</dd></div>`
+    + `<div><dt>Itens</dt><dd>${esc(fmtNum(nItens, 0))}</dd></div></dl></header>`;
+  if (!itens || !itens.length) h += '<p class="imp-vazio">Nenhum item para confer\u00EAncia com os filtros atuais.</p>';
+  else {
+    h += '<table class="imp-tabela"><colgroup><col class="imp-c-prod"><col class="imp-c-qtd"><col class="imp-c-preco"></colgroup>'
+      + '<thead><tr><th scope="col">Produto</th><th scope="col" class="imp-num">Quantidade</th><th scope="col" class="imp-num">Pre\u00E7o</th></tr></thead><tbody>';
+    for (const x of itens){
+      const qtd = x.quantidade === '\u2014' ? '\u2014' : esc(x.quantidade) + ' <span class="imp-unid">' + esc(x.unidade) + '</span>';
+      h += `<tr class="imp-${esc(x.tipo)}"><td><span class="imp-prod">${esc(x.produto)}</span>`
+        + (x.detalhe ? `<span class="imp-det">${esc(x.detalhe)}</span>` : '')
+        + (x.nota ? `<span class="imp-det imp-nota">${esc(x.nota)}</span>` : '')
+        + `</td><td class="imp-num">${qtd}</td><td class="imp-num">${esc(x.preco)}</td></tr>`;
+    }
+    h += '</tbody></table>';
+  }
+  h += '<footer class="imp-rodape"><div class="imp-assin">Conferente (nome e assinatura)</div><div class="imp-assin">Data da confer\u00EAncia: ____/____/________</div></footer>';
+  return h;
+}
 function gerarCsvExtrato(movs){
   const cab = ['Data', 'Documento', 'Origem', 'Tipo', 'Quantidade', 'Valor unitário (R$)', 'Valor da operação (R$)', 'Saldo', 'Custo médio (R$)', 'Valor total (R$)', 'Falta movimento antes'];
   const out = [cab.map(csvTexto).join(';')];
@@ -1361,6 +1494,12 @@ function unidadesCompativeis(unidades){
   const rotulos = [];
   for (const f of fams.slice().sort((a, b) => a.ordem - b.ordem)) if (!rotulos.includes(f.rotulo)) rotulos.push(f.rotulo);
   return { ok: true, rotulo: rotulos.join('/') };
+}
+// true só quando o grupo SOMA famílias diferentes da mesma classe (ex. kg + L → "kg/L", 1 L = 1 kg).
+// Só kg, só L ou unidades incompatíveis (ML, TN, UN, CX, ausente) → false.
+function somaUmPraUm(unidades){
+  const c = unidadesCompativeis(unidades);
+  return !!(c.ok && c.rotulo && c.rotulo.includes('/'));
 }
 // Unidade mostrada na linha do grupo: uma só grafia (normalizada) → a do 1º membro (ex. 'LT');
 // grafias equivalentes misturadas → rótulo canônico ('kg', 'L', 'kg/L'); incompatíveis → null.
@@ -1876,6 +2015,15 @@ function htmlSeloGrupo(l){
   return `<span class="selo-grupo" title="${esc('Produto do grupo equivalente “' + n + '”')}">${iconeGrupo()}<span class="sr-only">Grupo equivalente: </span><span class="selo-txt">${esc(n)}</span></span>`;
 }
 function textoUnidadesDiferentes(l){ return 'unidades diferentes (' + (l.unidades || []).join(', ') + ')'; }
+// selo "soma 1:1" só no grupo que soma kg com L (unidade "kg/L"); só kg, só L ou incompatíveis → ''
+function htmlSelo11(l){
+  if (!l || l.tipo !== 'grupo' || l.unidadesDiferentes || !somaUmPraUm(l.unidades)) return '';
+  return '<span class="selo-11" title="Saldo e consumo somados na proporção 1 L = 1 kg">soma 1:1<span class="sr-only"> (1 L = 1 kg)</span></span>';
+}
+// texto do modal de grupos quando os produtos misturam kg e L
+function textoNota11(unidades){
+  return 'Este grupo mistura massa e volume (' + (unidades || []).join(', ') + '). O painel soma saldo e consumo na proporção 1 L = 1 kg e mostra a unidade “kg/L”; cada produto continua com a sua unidade.';
+}
 // linha de detalhe do grupo: grupo do GSB + avisos (unidades diferentes / mistura insumo × outros)
 function htmlSubGrupo(l){
   const partes = [esc(l.grupo)];
@@ -1888,7 +2036,7 @@ function celulaGrupo(l, campo){
   const titDif = 'Os produtos deste grupo usam ' + textoUnidadesDiferentes(l) + '. O painel não soma saldo, consumo nem cobertura; abra o grupo para ver cada produto.';
   switch (campo){
     case 'saldo':
-      return dif ? `<span class="aviso-unid" title="${esc(titDif)}"><span aria-hidden="true">⚠</span> ${esc(textoUnidadesDiferentes(l))}</span>` : celula(l, 'saldo');
+      return dif ? `<span class="aviso-unid" title="${esc(titDif)}"><span aria-hidden="true">⚠</span> ${esc(textoUnidadesDiferentes(l))}</span>` : celula(l, 'saldo') + (htmlSelo11(l) ? ' ' + htmlSelo11(l) : '');
     case 'custoMedio':
       return dif ? `<span class="muted" title="${esc(titDif)}">—</span>` : celula(l, 'custoMedio');
     case 'consumoMedio':
@@ -2070,6 +2218,14 @@ $('ordMobile').addEventListener('change', e => { S.ord = e.target.value; S.dir =
 $('dirMobile').addEventListener('click', () => { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; mudou(); });
 $('btnMais').addEventListener('click', () => { S.limite += POR_PAGINA; render(); });
 $('btnCsv').addEventListener('click', () => baixar('estoque-uso-' + dataLocalIso() + '.csv', gerarCsvGrupos(S.linhas, S.ver)));
+// Imprimir: monta o bloco de conferência com a lista atual (S.linhas) e abre a impressão; Ctrl+P via beforeprint
+function preencherImpressao(){
+  const c = $('impressaoConferencia'); if (!c) return;
+  c.innerHTML = htmlImpressao(linhasImpressao(S.linhas, S.ver), { filial: S.f.filial || 'Todas', ver: ROTULO_VER[S.ver] || S.ver,
+    filtros: resumoFiltros(chipsAtivos().filter(x => x.k !== 'filial').map(x => x.txt)), geradoEm: fmtAgora(new Date()) });
+}
+$('btnImprimir').addEventListener('click', () => { preencherImpressao(); window.print(); });
+window.addEventListener('beforeprint', preencherImpressao);
 $('painel').addEventListener('click', e => {
   if (e.target.closest('[data-acao="limpar"]')){ limparFiltros(); $('tTabela').focus(); }
   else if (e.target.closest('[data-acao="atualizar"]')) carregarSaldos();
@@ -2232,6 +2388,7 @@ function htmlModalAgrupar(){
     h += `<p class="g-aviso">${esc(v.erro)}</p>`;
   }
   if (!unidadesCompativeis(linhas.map(p => p.unidade)).ok) h += `<p class="g-aviso"><span aria-hidden="true">⚠</span> Unidades diferentes (${esc(unid.join(', '))}). Dá para criar o grupo, mas o painel não soma saldo, consumo nem cobertura: mostra cada produto separado dentro do grupo.</p>`;
+  else if (somaUmPraUm(linhas.map(p => p.unidade))) h += `<p class="g-nota-11" role="note"><span class="selo-11">soma 1:1</span> ${esc(textoNota11(unid))}</p>`;
   h += htmlMsgsModal();
   h += `<div class="g-rodape"><button type="submit" class="btn-primary" data-foco="salvar"${M.ocupado || !v.ok ? ' disabled' : ''}>${M.ocupado ? '<span class="spinner-inline" aria-hidden="true"></span>Criando…' : 'Criar grupo'}</button>`
     + `<button type="button" class="btn-ghost" data-g-acao="fechar"${M.ocupado ? ' disabled' : ''}>Cancelar</button></div></form>`;
@@ -2281,6 +2438,8 @@ function htmlCorpoGrupo(g, r){
     }
   }
   h += '</ul>';
+  const presentes = g.produtos.map(id => M.prods.get(id)).filter(Boolean);
+  if (presentes.length > 1 && somaUmPraUm(presentes.map(p => p.unidade))) h += `<p class="g-nota-11" role="note"><span class="selo-11">soma 1:1</span> ${esc(textoNota11(unidadesDoGrupo(presentes)))}</p>`;
   if (g.produtos.length < 2) h += '<p class="muted g-nota">Com menos de 2 produtos o grupo não junta linhas. Adicione outro produto ou exclua o grupo.</p>';
   if (!r.editar) return h;
   if (a && a.tipo === 'renomear'){
